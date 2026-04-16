@@ -1,30 +1,29 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import { createClient } from "@/lib/supabase/client"
-import type { Report, Reporter, ReportStatus } from "@/lib/types"
+import { useState, useEffect } from "react";
+import type { Report, ReportUser, ReportStatus } from "@/lib/types";
+import { updateReportStatus as updateReportStatusAction } from "@/app/actions/reports";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Textarea } from "@/components/ui/textarea"
-import { Label } from "@/components/ui/label"
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Separator } from "@/components/ui/separator"
-import { toast } from "sonner"
-import { format } from "date-fns"
+} from "@/components/ui/select";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Separator } from "@/components/ui/separator";
+import { toast } from "sonner";
+import { format } from "date-fns";
 import {
   MapPin,
   Calendar,
@@ -32,153 +31,138 @@ import {
   Phone,
   Mail,
   Flame,
-  Heart,
-  Shield,
   Car,
-  Cloud,
   HelpCircle,
   Loader2,
   ExternalLink,
-} from "lucide-react"
+  LifeBuoy,
+  Ambulance,
+  ShieldAlert,
+} from "lucide-react";
 
 interface ReportModalProps {
-  report: (Report & { reporter?: Reporter }) | null
-  open: boolean
-  onClose: () => void
-  onUpdate: (report: Report) => void
+  report: (Report & { reporter?: ReportUser }) | null;
+  users: ReportUser[];
+  open: boolean;
+  onClose: () => void;
+  onUpdate: (report: Report) => void;
 }
 
 const typeIcons: Record<string, React.ElementType> = {
   fire: Flame,
-  medical: Heart,
-  crime: Shield,
-  accident: Car,
-  natural_disaster: Cloud,
+  medical: Ambulance,
+  violence: ShieldAlert,
+  "car crash": Car,
+  rescue: LifeBuoy,
   other: HelpCircle,
-}
+};
 
-const typeLabels: Record<string, string> = {
-  fire: "Fire Emergency",
-  medical: "Medical Emergency",
-  crime: "Crime Report",
-  accident: "Accident",
-  natural_disaster: "Natural Disaster",
-  other: "Other Emergency",
-}
+const statusColors: Record<string, string> = {
+  Active: "bg-warning/10 text-warning-foreground",
+  Resolved: "bg-success/10 text-success",
+};
 
-const priorityColors: Record<string, string> = {
-  critical: "bg-destructive text-destructive-foreground",
-  high: "bg-chart-2 text-white",
-  medium: "bg-warning text-warning-foreground",
-  low: "bg-muted text-muted-foreground",
-}
+export function ReportModal({
+  report,
+  users,
+  open,
+  onClose,
+  onUpdate,
+}: ReportModalProps) {
+  const [status, setStatus] = useState<ReportStatus>(
+    report?.status || "Active",
+  );
+  const [notes, setNotes] = useState("");
+  const [updating, setUpdating] = useState(false);
 
-export function ReportModal({ report, open, onClose, onUpdate }: ReportModalProps) {
-  const [status, setStatus] = useState<ReportStatus>(report?.status || "pending")
-  const [notes, setNotes] = useState("")
-  const [updating, setUpdating] = useState(false)
-  const supabase = createClient()
+  // Sync status when a different report is opened
+  useEffect(() => {
+    if (report) {
+      setStatus(report.status);
+      setNotes("");
+    }
+  }, [report?.id]);
 
-  if (!report) return null
+  if (!report) return null;
 
-  const Icon = typeIcons[report.type] || HelpCircle
-  const initials = report.reporter?.full_name
-    ?.split(" ")
-    .map((n) => n[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2) || "?"
+  const reporter = users.find((u) => u.id === report.userId);
+  const Icon = typeIcons[report.emergencyType?.toLowerCase()] || HelpCircle;
+  const initials =
+    reporter?.fullName
+      ?.split(" ")
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2) || "?";
 
   const handleUpdateStatus = async () => {
-    setUpdating(true)
-    
+    setUpdating(true);
+
+    const result = await updateReportStatusAction(
+      report.id,
+      status,
+      notes || undefined,
+    );
+
+    if (!result.success) {
+      toast.error(result.error || "Failed to update report");
+      setUpdating(false);
+      return;
+    }
+
     const updateData: Partial<Report> = {
       status,
-      updated_at: new Date().toISOString(),
-    }
+      updatedAt: new Date().toISOString(),
+    };
 
-    if (status === "resolved") {
-      updateData.resolved_at = new Date().toISOString()
-    }
-
-    const { error } = await supabase
-      .from("reports")
-      .update(updateData)
-      .eq("id", report.id)
-
-    if (error) {
-      toast.error("Failed to update report")
-      setUpdating(false)
-      return
-    }
-
-    onUpdate({ ...report, ...updateData })
-    toast.success("Report status updated")
-    setUpdating(false)
-  }
+    onUpdate({ ...report, ...updateData });
+    setNotes("");
+    toast.success("Report status updated");
+    setUpdating(false);
+  };
 
   const openInMaps = () => {
     if (report.latitude && report.longitude) {
       window.open(
         `https://www.google.com/maps?q=${report.latitude},${report.longitude}`,
-        "_blank"
-      )
+        "_blank",
+      );
     }
-  }
+  };
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-start gap-4">
-            <div className={`flex-shrink-0 w-12 h-12 rounded-xl flex items-center justify-center ${priorityColors[report.priority]}`}>
-              <Icon className="w-6 h-6" />
+            <div className="shrink-0 w-12 h-12 rounded-xl bg-muted flex items-center justify-center">
+              <Icon className="w-6 h-6 text-muted-foreground" />
             </div>
             <div className="flex-1 min-w-0">
-              <DialogTitle className="text-xl">{report.title}</DialogTitle>
+              <DialogTitle className="text-xl">
+                {report.emergencyType}
+              </DialogTitle>
               <DialogDescription className="flex items-center gap-2 mt-1">
-                <span>{typeLabels[report.type]}</span>
-                <span className="text-muted-foreground">•</span>
-                <Badge variant={report.priority === "critical" || report.priority === "high" ? "destructive" : "secondary"}>
-                  {report.priority} priority
-                </Badge>
+                <span
+                  className={`text-xs px-2.5 py-1 rounded-full ${statusColors[report.status] || "bg-muted text-muted-foreground"}`}
+                >
+                  {report.status}
+                </span>
               </DialogDescription>
             </div>
           </div>
         </DialogHeader>
 
         <div className="space-y-6 mt-4">
-          {/* Description */}
+          {/* Details */}
           <div>
-            <h4 className="text-sm font-medium text-foreground mb-2">Description</h4>
+            <h4 className="text-sm font-medium text-foreground mb-2">
+              Details
+            </h4>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              {report.description}
+              {report.details}
             </p>
           </div>
-
-          {/* Images */}
-          {report.image_urls && report.image_urls.length > 0 && (
-            <div>
-              <h4 className="text-sm font-medium text-foreground mb-2">Attached Images</h4>
-              <div className="grid grid-cols-3 gap-2">
-                {report.image_urls.map((url, index) => (
-                  <a
-                    key={index}
-                    href={url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="aspect-square rounded-lg overflow-hidden bg-muted"
-                  >
-                    <img
-                      src={url}
-                      alt={`Report image ${index + 1}`}
-                      className="w-full h-full object-cover hover:scale-105 transition-transform"
-                    />
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
 
           <Separator />
 
@@ -191,7 +175,7 @@ export function ReportModal({ report, open, onClose, onUpdate }: ReportModalProp
                 Location
               </div>
               <p className="text-sm text-muted-foreground">
-                {report.location_address || "Not specified"}
+                {report.locationAddress || "Not specified"}
               </p>
               {report.latitude && report.longitude && (
                 <Button
@@ -213,7 +197,7 @@ export function ReportModal({ report, open, onClose, onUpdate }: ReportModalProp
                 Reported
               </div>
               <p className="text-sm text-muted-foreground">
-                {format(new Date(report.created_at), "MMMM d, yyyy 'at' h:mm a")}
+                {format(new Date(report.createdAt), "MMMM d, yyyy 'at' h:mm a")}
               </p>
             </div>
           </div>
@@ -222,36 +206,40 @@ export function ReportModal({ report, open, onClose, onUpdate }: ReportModalProp
 
           {/* Reporter Info */}
           <div>
-            <h4 className="text-sm font-medium text-foreground mb-3">Reporter Information</h4>
+            <h4 className="text-sm font-medium text-foreground mb-3">
+              Reporter Information
+            </h4>
             <div className="flex items-start gap-4 p-4 rounded-lg bg-muted/50">
               <Avatar className="w-12 h-12">
-                <AvatarImage src={report.reporter?.avatar_url || undefined} />
+                <AvatarImage src={reporter?.avatarUrl || undefined} />
                 <AvatarFallback>{initials}</AvatarFallback>
               </Avatar>
               <div className="flex-1 space-y-2">
                 <div className="flex items-center gap-2">
                   <User className="w-4 h-4 text-muted-foreground" />
-                  <span className="text-sm">{report.reporter?.full_name || "Unknown"}</span>
+                  <span className="text-sm">
+                    {reporter?.fullName || "Unknown"}
+                  </span>
                 </div>
-                {report.reporter?.email && (
+                {reporter?.email && (
                   <div className="flex items-center gap-2">
                     <Mail className="w-4 h-4 text-muted-foreground" />
                     <a
-                      href={`mailto:${report.reporter.email}`}
+                      href={`mailto:${reporter?.email}`}
                       className="text-sm text-primary hover:underline"
                     >
-                      {report.reporter.email}
+                      {reporter?.email}
                     </a>
                   </div>
                 )}
-                {report.reporter?.phone && (
+                {reporter?.phoneNumber && (
                   <div className="flex items-center gap-2">
                     <Phone className="w-4 h-4 text-muted-foreground" />
                     <a
-                      href={`tel:${report.reporter.phone}`}
+                      href={`tel:${reporter?.phoneNumber}`}
                       className="text-sm text-primary hover:underline"
                     >
-                      {report.reporter.phone}
+                      {reporter?.phoneNumber}
                     </a>
                   </div>
                 )}
@@ -263,7 +251,9 @@ export function ReportModal({ report, open, onClose, onUpdate }: ReportModalProp
 
           {/* Update Status */}
           <div className="space-y-4">
-            <h4 className="text-sm font-medium text-foreground">Update Status</h4>
+            <h4 className="text-sm font-medium text-foreground">
+              Update Status
+            </h4>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="status">Status</Label>
@@ -275,10 +265,8 @@ export function ReportModal({ report, open, onClose, onUpdate }: ReportModalProp
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="pending">Pending</SelectItem>
-                    <SelectItem value="in_progress">In Progress</SelectItem>
-                    <SelectItem value="resolved">Resolved</SelectItem>
-                    <SelectItem value="dismissed">Dismissed</SelectItem>
+                    <SelectItem value="Active">Active</SelectItem>
+                    <SelectItem value="Resolved">Resolved</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -301,12 +289,15 @@ export function ReportModal({ report, open, onClose, onUpdate }: ReportModalProp
           <Button variant="outline" onClick={onClose}>
             Close
           </Button>
-          <Button onClick={handleUpdateStatus} disabled={updating || status === report.status}>
+          <Button
+            onClick={handleUpdateStatus}
+            disabled={updating || status === report.status}
+          >
             {updating && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
             Update Status
           </Button>
         </div>
       </DialogContent>
     </Dialog>
-  )
+  );
 }

@@ -58,7 +58,7 @@ export function StatsCards({ stats }: StatsCardsProps) {
         <Card key={card.title} className="border-border">
           <CardContent className="p-5">
             <div className="flex items-center gap-4">
-              <div className={`flex-shrink-0 w-12 h-12 rounded-xl ${card.bgColor} flex items-center justify-center`}>
+              <div className={`shrink-0 w-12 h-12 rounded-xl ${card.bgColor} flex items-center justify-center`}>
                 <card.icon className={`w-6 h-6 ${card.color}`} />
               </div>
               <div>

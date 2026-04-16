@@ -23,7 +23,7 @@ export function ReportsByStatusChart({ data }: ReportsByStatusChartProps) {
           <CardDescription>Current report status breakdown</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="h-[300px] flex items-center justify-center text-muted-foreground">
+          <div className="h-75 flex items-center justify-center text-muted-foreground">
             No data available
           </div>
         </CardContent>
@@ -38,7 +38,7 @@ export function ReportsByStatusChart({ data }: ReportsByStatusChartProps) {
         <CardDescription>Current report status breakdown</CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="h-[300px]">
+        <div className="h-75">
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               <Pie

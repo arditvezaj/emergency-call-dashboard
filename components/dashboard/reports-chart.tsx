@@ -21,7 +21,7 @@ export function ReportsChart({ data }: ReportsChartProps) {
         <CardDescription>Emergency reports from the last 7 days</CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="h-[300px]">
+        <div className="h-75">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={formattedData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
               <defs>

@@ -132,7 +132,7 @@ export default function HelpPage() {
               className="border-border hover:bg-muted/50 transition-colors cursor-pointer"
             >
               <CardContent className="flex items-start gap-4 pt-6">
-                <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
                   <guide.icon className="w-5 h-5 text-primary" />
                 </div>
                 <div>

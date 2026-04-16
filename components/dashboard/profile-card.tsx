@@ -1,12 +1,18 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import type { EmergencyCenter } from "@/lib/types"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Badge } from "@/components/ui/badge"
-import { EditProfileModal } from "./edit-profile-modal"
+import { useState } from "react";
+import type { EmergencyCenter } from "@/lib/types";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { EditProfileModal } from "./edit-profile-modal";
 import {
   Building2,
   Mail,
@@ -16,24 +22,29 @@ import {
   Clock,
   Edit,
   CheckCircle,
-} from "lucide-react"
+} from "lucide-react";
 
 interface ProfileCardProps {
-  center: EmergencyCenter | null
-  userEmail: string
+  center: EmergencyCenter | null;
+  userEmail: string;
 }
 
 export function ProfileCard({ center, userEmail }: ProfileCardProps) {
-  const [editModalOpen, setEditModalOpen] = useState(false)
-  const [currentCenter, setCurrentCenter] = useState(center)
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [currentCenter, setCurrentCenter] = useState(center);
 
   const initials = currentCenter?.name
-    ? currentCenter.name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2)
-    : "EC"
+    ? currentCenter.name
+        .split(" ")
+        .map((n) => n[0])
+        .join("")
+        .toUpperCase()
+        .slice(0, 2)
+    : "EC";
 
   const handleUpdate = (updatedCenter: EmergencyCenter) => {
-    setCurrentCenter(updatedCenter)
-  }
+    setCurrentCenter(updatedCenter);
+  };
 
   return (
     <>
@@ -55,7 +66,10 @@ export function ProfileCard({ center, userEmail }: ProfileCardProps) {
                 <CardDescription className="mt-1">{userEmail}</CardDescription>
                 <div className="flex items-center gap-2 mt-2">
                   {currentCenter?.is_active ? (
-                    <Badge variant="default" className="bg-success text-success-foreground">
+                    <Badge
+                      variant="default"
+                      className="bg-success text-success-foreground"
+                    >
                       <CheckCircle className="w-3 h-3 mr-1" />
                       Active
                     </Badge>
@@ -65,7 +79,11 @@ export function ProfileCard({ center, userEmail }: ProfileCardProps) {
                 </div>
               </div>
             </div>
-            <Button variant="outline" size="sm" onClick={() => setEditModalOpen(true)}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setEditModalOpen(true)}
+            >
               <Edit className="w-4 h-4 mr-2" />
               Edit Profile
             </Button>
@@ -88,7 +106,7 @@ export function ProfileCard({ center, userEmail }: ProfileCardProps) {
                   Phone
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  {currentCenter?.phone || "Not set"}
+                  {currentCenter?.phoneNumber || "Not set"}
                 </p>
               </div>
 
@@ -148,14 +166,16 @@ export function ProfileCard({ center, userEmail }: ProfileCardProps) {
             <div className="text-sm text-muted-foreground space-y-2">
               <p>
                 <span className="font-medium text-foreground">Created:</span>{" "}
-                {currentCenter?.created_at
-                  ? new Date(currentCenter.created_at).toLocaleDateString()
+                {currentCenter?.createdAt
+                  ? new Date(currentCenter.createdAt).toLocaleDateString()
                   : "---"}
               </p>
               <p>
-                <span className="font-medium text-foreground">Last Updated:</span>{" "}
-                {currentCenter?.updated_at
-                  ? new Date(currentCenter.updated_at).toLocaleDateString()
+                <span className="font-medium text-foreground">
+                  Last Updated:
+                </span>{" "}
+                {currentCenter?.createdAt
+                  ? new Date(currentCenter.createdAt).toLocaleDateString()
                   : "---"}
               </p>
             </div>
@@ -171,5 +191,5 @@ export function ProfileCard({ center, userEmail }: ProfileCardProps) {
         onUpdate={handleUpdate}
       />
     </>
-  )
+  );
 }

@@ -24,7 +24,7 @@ export function ReportsByTypeChart({ data }: ReportsByTypeChartProps) {
           <CardDescription>Distribution of emergency types</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="h-[300px] flex items-center justify-center text-muted-foreground">
+          <div className="h-75 flex items-center justify-center text-muted-foreground">
             No data available
           </div>
         </CardContent>
@@ -39,7 +39,7 @@ export function ReportsByTypeChart({ data }: ReportsByTypeChartProps) {
         <CardDescription>Distribution of emergency types</CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="h-[300px]">
+        <div className="h-75">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} layout="vertical" margin={{ top: 0, right: 10, left: 0, bottom: 0 }}>
               <XAxis type="number" axisLine={false} tickLine={false} tick={{ fill: "var(--color-muted-foreground)", fontSize: 12 }} allowDecimals={false} />

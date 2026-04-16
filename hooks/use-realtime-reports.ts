@@ -1,119 +1,110 @@
-"use client"
+"use client";
 
-import { useEffect, useState, useCallback } from "react"
-import { createClient } from "@/lib/supabase/client"
-import type { Report, Notification } from "@/lib/types"
-import { toast } from "sonner"
+import { useEffect, useState, useCallback } from "react";
+import { createClient } from "@/lib/supabase/client";
+import type { Report, Notification } from "@/lib/types";
+import { toast } from "sonner";
+import { updateReportStatus as updateReportStatusAction } from "@/app/actions/reports";
 
 export function useRealtimeReports(centerId?: string) {
-  const [reports, setReports] = useState<Report[]>([])
-  const [notifications, setNotifications] = useState<Notification[]>([])
-  const [isLoading, setIsLoading] = useState(true)
-  const supabase = createClient()
+  const [reports, setReports] = useState<Report[]>([]);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const supabase = createClient();
 
   const fetchReports = useCallback(async () => {
-    setIsLoading(true)
+    setIsLoading(true);
     try {
       const { data, error } = await supabase
         .from("reports")
-        .select(`
-          *,
-          reporter:reporters(*)
-        `)
-        .order("created_at", { ascending: false })
-        .limit(100)
+        .select("*")
+        .order("createdAt", { ascending: false })
+        .limit(100);
 
-      if (error) throw error
-      setReports(data || [])
+      if (error) throw error;
+      setReports(data || []);
     } catch (error) {
-      console.error("Error fetching reports:", error)
+      console.error("Error fetching reports:", error);
     } finally {
-      setIsLoading(false)
+      setIsLoading(false);
     }
-  }, [supabase])
+  }, [supabase]);
 
   const fetchNotifications = useCallback(async () => {
-    if (!centerId) return
-    
+    if (!centerId) return;
+
     try {
       const { data, error } = await supabase
         .from("notifications")
         .select("*")
         .eq("center_id", centerId)
         .order("created_at", { ascending: false })
-        .limit(50)
+        .limit(50);
 
-      if (error) throw error
-      setNotifications(data || [])
+      if (error) throw error;
+      setNotifications(data || []);
     } catch (error) {
-      console.error("Error fetching notifications:", error)
+      console.error("Error fetching notifications:", error);
     }
-  }, [supabase, centerId])
+  }, [supabase, centerId]);
 
   const markNotificationAsRead = async (notificationId: string) => {
     try {
       const { error } = await supabase
         .from("notifications")
         .update({ is_read: true })
-        .eq("id", notificationId)
+        .eq("id", notificationId);
 
-      if (error) throw error
-      
+      if (error) throw error;
+
       setNotifications((prev) =>
         prev.map((n) =>
-          n.id === notificationId ? { ...n, is_read: true } : n
-        )
-      )
+          n.id === notificationId ? { ...n, is_read: true } : n,
+        ),
+      );
     } catch (error) {
-      console.error("Error marking notification as read:", error)
+      console.error("Error marking notification as read:", error);
     }
-  }
+  };
 
   const markAllNotificationsAsRead = async () => {
-    if (!centerId) return
-    
+    if (!centerId) return;
+
     try {
       const { error } = await supabase
         .from("notifications")
         .update({ is_read: true })
         .eq("center_id", centerId)
-        .eq("is_read", false)
+        .eq("is_read", false);
 
-      if (error) throw error
-      
-      setNotifications((prev) =>
-        prev.map((n) => ({ ...n, is_read: true }))
-      )
+      if (error) throw error;
+
+      setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
     } catch (error) {
-      console.error("Error marking all notifications as read:", error)
+      console.error("Error marking all notifications as read:", error);
     }
-  }
+  };
 
   const updateReportStatus = async (reportId: string, status: string) => {
     try {
-      const { error } = await supabase
-        .from("reports")
-        .update({ status })
-        .eq("id", reportId)
+      const result = await updateReportStatusAction(reportId, status);
 
-      if (error) throw error
-      
-      setReports((prev) =>
-        prev.map((r) =>
-          r.id === reportId ? { ...r, status } : r
-        )
-      )
-      
-      toast.success(`Report status updated to ${status}`)
+      if (!result.success) throw new Error(result.error);
+
+      setReports((prev: Report[]) =>
+        prev.map((r: any) => (r.id === reportId ? { ...r, status } : r)),
+      );
+
+      toast.success(`Report status updated to ${status}`);
     } catch (error) {
-      console.error("Error updating report status:", error)
-      toast.error("Failed to update report status")
+      console.error("Error updating report status:", error);
+      toast.error("Failed to update report status");
     }
-  }
+  };
 
   useEffect(() => {
-    fetchReports()
-    fetchNotifications()
+    fetchReports();
+    fetchNotifications();
 
     // Subscribe to new reports
     const reportsChannel = supabase
@@ -129,26 +120,18 @@ export function useRealtimeReports(centerId?: string) {
           // Fetch the complete report with reporter info
           const { data: newReport } = await supabase
             .from("reports")
-            .select(`*, reporter:reporters(*)`)
+            .select("*")
             .eq("id", payload.new.id)
-            .single()
+            .single();
 
           if (newReport) {
-            setReports((prev) => [newReport, ...prev])
-            
-            // Show toast notification
-            const urgencyColors: Record<string, string> = {
-              critical: "destructive",
-              high: "warning",
-              medium: "default",
-              low: "default",
-            }
-            
-            toast(`New ${newReport.urgency_level} Emergency Report`, {
-              description: `${newReport.emergency_type}: ${newReport.description?.substring(0, 50)}...`,
-            })
+            setReports((prev) => [newReport, ...prev]);
+
+            toast(`New Emergency Report`, {
+              description: `${newReport.emergencyType}: ${newReport.details?.substring(0, 60)}...`,
+            });
           }
-        }
+        },
       )
       .on(
         "postgres_changes",
@@ -160,18 +143,18 @@ export function useRealtimeReports(centerId?: string) {
         async (payload) => {
           const { data: updatedReport } = await supabase
             .from("reports")
-            .select(`*, reporter:reporters(*)`)
+            .select("*")
             .eq("id", payload.new.id)
-            .single()
+            .single();
 
           if (updatedReport) {
             setReports((prev) =>
-              prev.map((r) => (r.id === updatedReport.id ? updatedReport : r))
-            )
+              prev.map((r) => (r.id === updatedReport.id ? updatedReport : r)),
+            );
           }
-        }
+        },
       )
-      .subscribe()
+      .subscribe();
 
     // Subscribe to notifications
     const notificationsChannel = supabase
@@ -185,16 +168,16 @@ export function useRealtimeReports(centerId?: string) {
           filter: centerId ? `center_id=eq.${centerId}` : undefined,
         },
         (payload) => {
-          setNotifications((prev) => [payload.new as Notification, ...prev])
-        }
+          setNotifications((prev) => [payload.new as Notification, ...prev]);
+        },
       )
-      .subscribe()
+      .subscribe();
 
     return () => {
-      supabase.removeChannel(reportsChannel)
-      supabase.removeChannel(notificationsChannel)
-    }
-  }, [supabase, centerId, fetchReports, fetchNotifications])
+      supabase.removeChannel(reportsChannel);
+      supabase.removeChannel(notificationsChannel);
+    };
+  }, [supabase, centerId, fetchReports, fetchNotifications]);
 
   return {
     reports,
@@ -204,5 +187,5 @@ export function useRealtimeReports(centerId?: string) {
     markAllNotificationsAsRead,
     updateReportStatus,
     refetchReports: fetchReports,
-  }
+  };
 }

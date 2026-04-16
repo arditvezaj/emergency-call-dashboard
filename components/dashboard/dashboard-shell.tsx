@@ -1,14 +1,15 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
-import { createClient } from "@/lib/supabase/client"
-import type { User } from "@supabase/supabase-js"
-import type { EmergencyCenter } from "@/lib/types"
-import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { useState, useEffect } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import type { User } from "@supabase/supabase-js";
+import type { EmergencyCenter, Report, ReportUser } from "@/lib/types";
+import { EmergencyAlert } from "@/components/dashboard/emergency-alert";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,8 +17,8 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { NotificationBell } from "@/components/dashboard/notification-bell"
+} from "@/components/ui/dropdown-menu";
+import { NotificationBell } from "@/components/dashboard/notification-bell";
 import {
   Shield,
   LayoutDashboard,
@@ -29,12 +30,11 @@ import {
   Menu,
   X,
   ChevronRight,
-} from "lucide-react"
-
+} from "lucide-react";
 interface DashboardShellProps {
-  children: React.ReactNode
-  user: User
-  center: EmergencyCenter | null
+  children: React.ReactNode;
+  user: User;
+  center: EmergencyCenter | null;
 }
 
 const navigation = [
@@ -43,23 +43,62 @@ const navigation = [
   { name: "Profile", href: "/dashboard/profile", icon: UserIcon },
   { name: "Help Center", href: "/dashboard/help", icon: HelpCircle },
   { name: "Privacy Policy", href: "/privacy-policy", icon: Lock },
-]
+];
 
-export function DashboardShell({ children, user, center }: DashboardShellProps) {
-  const [sidebarOpen, setSidebarOpen] = useState(false)
-  const pathname = usePathname()
-  const router = useRouter()
-  const supabase = createClient()
+export function DashboardShell({
+  children,
+  user,
+  center,
+}: DashboardShellProps) {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [users, setUsers] = useState<ReportUser[]>([]);
+  const [incomingReport, setIncomingReport] = useState<Report | null>(null);
+  const pathname = usePathname();
+  const router = useRouter();
+  const supabase = createClient();
+
+  // Fetch users once on mount
+  useEffect(() => {
+    supabase
+      .from("users")
+      .select("*")
+      .then(({ data }) => {
+        if (data) setUsers(data as ReportUser[]);
+      });
+  }, [supabase]);
+
+  // Global real-time subscription for incoming reports
+  useEffect(() => {
+    const channel = supabase
+      .channel("global-new-reports")
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "reports" },
+        (payload) => {
+          setIncomingReport(payload.new as Report);
+        },
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [supabase]);
 
   const handleSignOut = async () => {
-    await supabase.auth.signOut()
-    router.push("/login")
-    router.refresh()
-  }
+    await supabase.auth.signOut();
+    router.push("/login");
+    router.refresh();
+  };
 
   const initials = center?.name
-    ? center.name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2)
-    : user.email?.slice(0, 2).toUpperCase() || "EC"
+    ? center.name
+        .split(" ")
+        .map((n) => n[0])
+        .join("")
+        .toUpperCase()
+        .slice(0, 2)
+    : user.email?.slice(0, 2).toUpperCase() || "EC";
 
   return (
     <div className="min-h-screen bg-background">
@@ -75,7 +114,7 @@ export function DashboardShell({ children, user, center }: DashboardShellProps) 
       <aside
         className={cn(
           "fixed inset-y-0 left-0 z-50 w-64 bg-sidebar text-sidebar-foreground transform transition-transform duration-200 ease-in-out lg:translate-x-0",
-          sidebarOpen ? "translate-x-0" : "-translate-x-full"
+          sidebarOpen ? "translate-x-0" : "-translate-x-full",
         )}
       >
         <div className="flex h-full flex-col">
@@ -100,8 +139,9 @@ export function DashboardShell({ children, user, center }: DashboardShellProps) 
           {/* Navigation */}
           <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
             {navigation.map((item) => {
-              const isActive = pathname === item.href || 
-                (item.href !== "/dashboard" && pathname.startsWith(item.href))
+              const isActive =
+                pathname === item.href ||
+                (item.href !== "/dashboard" && pathname.startsWith(item.href));
               return (
                 <Link
                   key={item.name}
@@ -111,14 +151,14 @@ export function DashboardShell({ children, user, center }: DashboardShellProps) 
                     "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors",
                     isActive
                       ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                      : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
+                      : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
                   )}
                 >
-                  <item.icon className="w-5 h-5 flex-shrink-0" />
+                  <item.icon className="w-5 h-5 shrink-0" />
                   {item.name}
                   {isActive && <ChevronRight className="w-4 h-4 ml-auto" />}
                 </Link>
-              )
+              );
             })}
           </nav>
 
@@ -147,7 +187,7 @@ export function DashboardShell({ children, user, center }: DashboardShellProps) 
       {/* Main content */}
       <div className="lg:pl-64">
         {/* Header */}
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 px-4 lg:px-6">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-border bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60 px-4 lg:px-6">
           <Button
             variant="ghost"
             size="icon"
@@ -165,10 +205,15 @@ export function DashboardShell({ children, user, center }: DashboardShellProps) 
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="relative h-9 w-9 rounded-full">
+                <Button
+                  variant="ghost"
+                  className="relative h-9 w-9 rounded-full"
+                >
                   <Avatar className="h-9 w-9">
                     <AvatarImage src={center?.logo_uri || undefined} />
-                    <AvatarFallback className="text-xs">{initials}</AvatarFallback>
+                    <AvatarFallback className="text-xs">
+                      {initials}
+                    </AvatarFallback>
                   </Avatar>
                 </Button>
               </DropdownMenuTrigger>
@@ -197,7 +242,10 @@ export function DashboardShell({ children, user, center }: DashboardShellProps) 
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={handleSignOut} className="text-destructive">
+                <DropdownMenuItem
+                  onClick={handleSignOut}
+                  className="text-destructive"
+                >
                   <LogOut className="mr-2 h-4 w-4" />
                   Sign out
                 </DropdownMenuItem>
@@ -209,6 +257,13 @@ export function DashboardShell({ children, user, center }: DashboardShellProps) 
         {/* Page content */}
         <main className="p-4 lg:p-6">{children}</main>
       </div>
+
+      {/* Emergency alert — shown on every dashboard page */}
+      <EmergencyAlert
+        report={incomingReport}
+        users={users}
+        onDismiss={() => setIncomingReport(null)}
+      />
     </div>
-  )
+  );
 }
