@@ -1,4 +1,4 @@
-export type ReportStatus = "Active" | "Resolved";
+export type ReportStatus = "Active" | "In Progress" | "Resolved";
 
 export interface EmergencyCenter {
   id: string;

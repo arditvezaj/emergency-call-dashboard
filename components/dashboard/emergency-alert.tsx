@@ -103,12 +103,15 @@ function createAlarm(): () => void {
   };
 }
 
-export function EmergencyAlert({ report, users, onDismiss }: EmergencyAlertProps) {
+export function EmergencyAlert({
+  report,
+  users,
+  onDismiss,
+}: EmergencyAlertProps) {
   const router = useRouter();
   const stopAlarmRef = useRef<(() => void) | null>(null);
 
   console.log(report);
-  
 
   // Start alarm when a report appears
   useEffect(() => {
@@ -141,7 +144,7 @@ export function EmergencyAlert({ report, users, onDismiss }: EmergencyAlertProps
   const iconColor = typeColors[typeKey] || "text-muted-foreground";
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-100 flex items-center justify-center p-4">
       {/* Backdrop */}
       <div
         className="absolute inset-0 bg-black/70 backdrop-blur-sm"

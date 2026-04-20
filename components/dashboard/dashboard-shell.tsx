@@ -40,8 +40,6 @@ interface DashboardShellProps {
 const navigation = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { name: "Reports", href: "/dashboard/reports", icon: FileText },
-  { name: "Profile", href: "/dashboard/profile", icon: UserIcon },
-  { name: "Help Center", href: "/dashboard/help", icon: HelpCircle },
   { name: "Privacy Policy", href: "/privacy-policy", icon: Lock },
 ];
 

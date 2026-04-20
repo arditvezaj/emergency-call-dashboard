@@ -26,7 +26,8 @@ export default async function DashboardPage() {
   const stats = {
     totalReports: allReports.length,
     pendingReports: allReports.filter((r) => r.status === "Active").length,
-    inProgressReports: 0,
+    inProgressReports: allReports.filter((r) => r.status === "In Progress")
+      .length,
     resolvedReports: allReports.filter((r) => r.status === "Resolved").length,
     criticalReports: 0,
   };
@@ -43,7 +44,7 @@ export default async function DashboardPage() {
 
   const typeData = Object.entries(reportsByType).map(([type, count]) => ({
     type,
-    count,
+    count: Number(count),
   }));
 
   // Reports by status
@@ -57,7 +58,7 @@ export default async function DashboardPage() {
 
   const statusData = Object.entries(reportsByStatus).map(([status, count]) => ({
     status,
-    count,
+    count: Number(count),
   }));
 
   // Reports over time (last 7 days)

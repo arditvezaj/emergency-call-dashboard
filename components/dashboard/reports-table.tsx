@@ -56,6 +56,7 @@ const typeIcons: Record<string, React.ElementType> = {
 
 const statusColors: Record<string, string> = {
   Active: "bg-warning/10 text-warning-foreground",
+  "In Progress": "bg-chart-3/10 text-chart-3",
   Resolved: "bg-success/10 text-success",
 };
 
@@ -214,6 +215,7 @@ export function ReportsTable({
                   <SelectContent>
                     <SelectItem value="all">All Status</SelectItem>
                     <SelectItem value="Active">Active</SelectItem>
+                    <SelectItem value="In Progress">In Progress</SelectItem>
                     <SelectItem value="Resolved">Resolved</SelectItem>
                   </SelectContent>
                 </Select>
@@ -244,10 +246,9 @@ export function ReportsTable({
                   <TableHead className="w-12" />
                   <TableHead>Type</TableHead>
                   <TableHead>Reporter</TableHead>
+                  <TableHead>Date</TableHead>
                   <TableHead>Location</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -285,9 +286,9 @@ export function ReportsTable({
                           <p className="text-sm">
                             {reporter?.fullName || "Unknown"}
                           </p>
-                          <p className="text-xs text-muted-foreground">
-                            {reporter?.phoneNumber || reporter?.email || "—"}
-                          </p>
+                        </TableCell>
+                        <TableCell className="text-muted-foreground text-sm">
+                          {format(new Date(report.createdAt), "MMM d, yyyy")}
                         </TableCell>
                         <TableCell>
                           <p className="text-sm text-muted-foreground truncate max-w-40">
@@ -303,21 +304,6 @@ export function ReportsTable({
                           >
                             {report.status}
                           </span>
-                        </TableCell>
-                        <TableCell className="text-muted-foreground text-sm">
-                          {format(new Date(report.createdAt), "MMM d, yyyy")}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleReportClick(report);
-                            }}
-                          >
-                            View
-                          </Button>
                         </TableCell>
                       </TableRow>
                     );

@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS public.reports (
   location_lat DECIMAL(10, 8),
   location_lng DECIMAL(11, 8),
   media_urls TEXT[],
-  notes TEXT,
+  note TEXT,
   acknowledged_at TIMESTAMPTZ,
   resolved_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ DEFAULT NOW(),

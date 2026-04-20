@@ -1,44 +1,28 @@
-"use server"
+"use server";
 
-import { createClient } from "@/lib/supabase/server"
-
-const NESTJS_API_URL = (process.env.NESTJS_API_URL ?? "http://localhost:3000").replace(/\/+$/, "")
-
-async function getBearerToken(): Promise<string | undefined> {
-  try {
-    const supabase = await createClient()
-    const {
-      data: { session },
-    } = await supabase.auth.getSession()
-    return session?.access_token ?? process.env.NESTJS_API_TOKEN
-  } catch {
-    return process.env.NESTJS_API_TOKEN
-  }
-}
+import { createClient } from "@/lib/supabase/server";
 
 export async function updateReportStatus(
   reportId: string,
   status: string,
-  notes?: string
+  note?: string,
 ): Promise<{ success: boolean; error?: string }> {
-  const token = await getBearerToken()
+  const supabase = await createClient();
 
-  const res = await fetch(`${NESTJS_API_URL}/reports/${reportId}`, {
-    method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: JSON.stringify({
-      status,
-      ...(notes ? { notes } : {}),
-    }),
-  })
+  const updateData: Record<string, unknown> = {
+    status,
+    updatedAt: new Date().toISOString(),
+  };
+  if (note) updateData.note = note;
 
-  if (!res.ok) {
-    const text = await res.text()
-    return { success: false, error: text || `HTTP ${res.status}` }
+  const { error } = await supabase
+    .from("reports")
+    .update(updateData)
+    .eq("id", reportId);
+
+  if (error) {
+    return { success: false, error: error.message };
   }
 
-  return { success: true }
+  return { success: true };
 }

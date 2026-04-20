@@ -59,6 +59,7 @@ const typeIcons: Record<string, React.ElementType> = {
 
 const statusColors: Record<string, string> = {
   Active: "bg-warning/10 text-warning-foreground",
+  "In Progress": "bg-chart-3/10 text-chart-3",
   Resolved: "bg-success/10 text-success",
 };
 
@@ -72,14 +73,14 @@ export function ReportModal({
   const [status, setStatus] = useState<ReportStatus>(
     report?.status || "Active",
   );
-  const [notes, setNotes] = useState("");
+  const [note, setNote] = useState("");
   const [updating, setUpdating] = useState(false);
 
   // Sync status when a different report is opened
   useEffect(() => {
     if (report) {
       setStatus(report.status);
-      setNotes("");
+      setNote("");
     }
   }, [report?.id]);
 
@@ -101,7 +102,7 @@ export function ReportModal({
     const result = await updateReportStatusAction(
       report.id,
       status,
-      notes || undefined,
+      note || undefined,
     );
 
     if (!result.success) {
@@ -116,7 +117,7 @@ export function ReportModal({
     };
 
     onUpdate({ ...report, ...updateData });
-    setNotes("");
+    setNote("");
     toast.success("Report status updated");
     setUpdating(false);
   };
@@ -266,17 +267,18 @@ export function ReportModal({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="Active">Active</SelectItem>
+                    <SelectItem value="In Progress">In Progress</SelectItem>
                     <SelectItem value="Resolved">Resolved</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="notes">Internal Notes</Label>
+                <Label htmlFor="note">Internal Notes</Label>
                 <Textarea
-                  id="notes"
+                  id="note"
                   placeholder="Add notes about this report..."
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
                   className="resize-none"
                   rows={3}
                 />

@@ -36,6 +36,7 @@ const typeIcons: Record<string, React.ElementType> = {
 
 const statusColors: Record<string, string> = {
   Active: "bg-warning/10 text-warning-foreground border-warning/20",
+  "In Progress": "bg-chart-3/10 text-chart-3 border-chart-3/20",
   Resolved: "bg-success/10 text-success border-success/20",
 };
 
