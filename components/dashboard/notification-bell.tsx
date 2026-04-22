@@ -23,9 +23,12 @@ import {
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
 import Link from "next/link";
+import { isReportInCenterScope } from "@/lib/center-scope";
 
 interface NotificationBellProps {
   centerId: string;
+  centerType?: string | null;
+  reportBasePath?: string;
 }
 
 const typeIcons: Record<string, React.ElementType> = {
@@ -44,7 +47,11 @@ const priorityColors: Record<string, string> = {
   low: "bg-muted text-muted-foreground",
 };
 
-export function NotificationBell({ centerId }: NotificationBellProps) {
+export function NotificationBell({
+  centerId,
+  centerType,
+  reportBasePath = "/center/reports",
+}: NotificationBellProps) {
   const [notifications, setNotifications] = useState<
     (Notification & { report?: Report })[]
   >([]);
@@ -68,8 +75,11 @@ export function NotificationBell({ centerId }: NotificationBellProps) {
         .limit(20);
 
       if (data) {
-        setNotifications(data);
-        setUnreadCount(data.filter((n) => !n.is_read).length);
+        const scopedNotifications = data.filter((notification) =>
+          isReportInCenterScope(notification.report, centerType),
+        );
+        setNotifications(scopedNotifications);
+        setUnreadCount(scopedNotifications.filter((n) => !n.is_read).length);
       }
     };
 
@@ -98,6 +108,10 @@ export function NotificationBell({ centerId }: NotificationBellProps) {
 
           const fullNotification = { ...newNotification, report };
 
+          if (!isReportInCenterScope(report, centerType)) {
+            return;
+          }
+
           setNotifications((prev) => [fullNotification, ...prev].slice(0, 20));
           setUnreadCount((prev) => prev + 1);
 
@@ -107,7 +121,7 @@ export function NotificationBell({ centerId }: NotificationBellProps) {
             action: {
               label: "View",
               onClick: () => {
-                window.location.href = `/dashboard/reports?id=${newNotification.report_id}`;
+                window.location.href = `${reportBasePath}?id=${newNotification.report_id}`;
               },
             },
           });
@@ -118,7 +132,7 @@ export function NotificationBell({ centerId }: NotificationBellProps) {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [centerId, supabase]);
+  }, [centerId, centerType, reportBasePath, supabase]);
 
   const markAsRead = async (id: string) => {
     await supabase.from("notifications").update({ is_read: true }).eq("id", id);
@@ -184,7 +198,7 @@ export function NotificationBell({ centerId }: NotificationBellProps) {
                 return (
                   <Link
                     key={notification.id}
-                    href={`/dashboard/reports?id=${notification.report_id}`}
+                    href={`${reportBasePath}?id=${notification.report_id}`}
                     onClick={() => {
                       if (!notification.is_read) {
                         markAsRead(notification.id);

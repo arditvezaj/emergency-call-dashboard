@@ -1,35 +1,36 @@
-"use client"
+"use client";
 
-import { useState, useEffect } from "react"
-import { createClient } from "@/lib/supabase/client"
-import type { EmergencyCenter } from "@/lib/types"
+import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import type { EmergencyCenter } from "@/lib/types";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { ImageUploadField } from "@/components/ui/image-upload-field";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
-import { Switch } from "@/components/ui/switch"
-import { toast } from "sonner"
-import { Loader2 } from "lucide-react"
+} from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { toast } from "sonner";
+import { Loader2 } from "lucide-react";
 
 interface EditProfileModalProps {
-  center: EmergencyCenter | null
-  userEmail: string
-  open: boolean
-  onClose: () => void
-  onUpdate: (center: EmergencyCenter) => void
+  center: EmergencyCenter | null;
+  userEmail: string;
+  open: boolean;
+  onClose: () => void;
+  onUpdate: (center: EmergencyCenter) => void;
 }
 
 const timezones = [
@@ -43,7 +44,7 @@ const timezones = [
   "Asia/Tokyo",
   "Asia/Shanghai",
   "Australia/Sydney",
-]
+];
 
 export function EditProfileModal({
   center,
@@ -64,16 +65,16 @@ export function EditProfileModal({
     logo_uri: "",
     timezone: "UTC",
     is_active: true,
-  })
-  const [saving, setSaving] = useState(false)
-  const supabase = createClient()
+  });
+  const [saving, setSaving] = useState(false);
+  const supabase = createClient();
 
   useEffect(() => {
     if (center) {
       setForm({
         name: center.name || "",
         email: center.email || "",
-        phone: center.phone || "",
+        phone: center.phoneNumber || "",
         address: center.address || "",
         city: center.city || "",
         state: center.state || "",
@@ -82,65 +83,68 @@ export function EditProfileModal({
         logo_uri: center.logo_uri || "",
         timezone: center.timezone || "UTC",
         is_active: center.is_active ?? true,
-      })
-    } else {
-      setForm({
-        name: "",
-        email: userEmail,
-        phone: "",
-        address: "",
-        city: "",
-        state: "",
-        country: "",
-        postal_code: "",
-        logo_uri: "",
-        timezone: "UTC",
-        is_active: true,
-      })
+      });
+      return;
     }
-  }, [center, userEmail])
+
+    setForm({
+      name: "",
+      email: userEmail,
+      phone: "",
+      address: "",
+      city: "",
+      state: "",
+      country: "",
+      postal_code: "",
+      logo_uri: "",
+      timezone: "UTC",
+      is_active: true,
+    });
+  }, [center, userEmail]);
 
   const handleChange = (field: string, value: string | boolean) => {
-    setForm((prev) => ({ ...prev, [field]: value }))
-  }
+    setForm((prev) => ({ ...prev, [field]: value }));
+  };
 
   const handleSave = async () => {
-    setSaving(true)
+    setSaving(true);
 
-    const { data: { user } } = await supabase.auth.getUser()
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
     if (!user) {
-      toast.error("Not authenticated")
-      setSaving(false)
-      return
+      toast.error("Not authenticated");
+      setSaving(false);
+      return;
     }
 
     const updateData = {
       ...form,
       id: user.id,
       updated_at: new Date().toISOString(),
-    }
+    };
 
     const { data, error } = await supabase
       .from("emergency_centers")
       .upsert(updateData)
       .select()
-      .single()
+      .single();
 
     if (error) {
-      toast.error("Failed to update profile")
-      setSaving(false)
-      return
+      toast.error("Failed to update profile");
+      setSaving(false);
+      return;
     }
 
-    onUpdate(data)
-    toast.success("Profile updated successfully")
-    setSaving(false)
-    onClose()
-  }
+    onUpdate(data);
+    toast.success("Profile updated successfully");
+    setSaving(false);
+    onClose();
+  };
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Edit Profile</DialogTitle>
           <DialogDescription>
@@ -181,15 +185,15 @@ export function EditProfileModal({
               />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="logo_uri">Logo URL</Label>
-              <Input
-                id="logo_uri"
-                value={form.logo_uri}
-                onChange={(e) => handleChange("logo_uri", e.target.value)}
-                placeholder="https://example.com/logo.png"
-              />
-            </div>
+            <ImageUploadField
+              id="logo_uri"
+              label="Logo"
+              value={form.logo_uri}
+              onChange={(value) => handleChange("logo_uri", value)}
+              fallback={(form.name || "EC").slice(0, 2).toUpperCase()}
+              placeholder="https://example.com/logo.png"
+              previewClassName="h-16 w-16 rounded-md"
+            />
           </div>
 
           <div className="space-y-2">
@@ -266,11 +270,13 @@ export function EditProfileModal({
 
             <div className="space-y-2">
               <Label htmlFor="is_active">Status</Label>
-              <div className="flex items-center gap-3 h-10">
+              <div className="flex h-10 items-center gap-3">
                 <Switch
                   id="is_active"
                   checked={form.is_active}
-                  onCheckedChange={(checked) => handleChange("is_active", checked)}
+                  onCheckedChange={(checked) =>
+                    handleChange("is_active", checked)
+                  }
                 />
                 <span className="text-sm text-muted-foreground">
                   {form.is_active ? "Active" : "Inactive"}
@@ -280,16 +286,16 @@ export function EditProfileModal({
           </div>
         </div>
 
-        <div className="flex justify-end gap-3 pt-4 border-t border-border">
+        <div className="flex justify-end gap-3 border-t border-border pt-4">
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
           <Button onClick={handleSave} disabled={saving}>
-            {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Save Changes
           </Button>
         </div>
       </DialogContent>
     </Dialog>
-  )
+  );
 }

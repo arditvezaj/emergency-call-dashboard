@@ -1,59 +1,69 @@
-import { createServerClient } from "@supabase/ssr"
-import { NextResponse, type NextRequest } from "next/server"
+import { NextResponse, type NextRequest } from "next/server";
+
+const PUBLIC_PATHS = new Set(["/", "/privacy-policy"]);
+const AUTH_PREFIXES = ["/login", "/auth"];
+const VALID_ROLES = new Set(["admin", "center"]);
+
+function redirectTo(request: NextRequest, pathname: string) {
+  const url = request.nextUrl.clone();
+  url.pathname = pathname;
+  return NextResponse.redirect(url);
+}
+
+function redirectToLoginAndClearSession(request: NextRequest) {
+  const response = redirectTo(request, "/login");
+  response.cookies.delete("access_token");
+  response.cookies.delete("refresh_token");
+  response.cookies.delete("user_role");
+  response.cookies.delete("user_data");
+  return response;
+}
 
 export async function updateSession(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({
-    request: {
-      headers: request.headers,
-    },
-  })
+  const { pathname } = request.nextUrl;
+  const accessToken = request.cookies.get("access_token")?.value;
+  const userRole = request.cookies.get("user_role")?.value;
+  const hasValidRole = Boolean(userRole && VALID_ROLES.has(userRole));
 
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll()
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) =>
-            request.cookies.set(name, value)
-          )
-          supabaseResponse = NextResponse.next({
-            request,
-          })
-          cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options)
-          )
-        },
-      },
-    }
-  )
+  const isAuthPath = AUTH_PREFIXES.some(
+    (p) => pathname === p || pathname.startsWith(p + "/"),
+  );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  // Protected routes - redirect to login if not authenticated
   if (
-    !user &&
-    !request.nextUrl.pathname.startsWith("/login") &&
-    !request.nextUrl.pathname.startsWith("/auth") &&
-    !request.nextUrl.pathname.startsWith("/privacy-policy") &&
-    request.nextUrl.pathname !== "/"
+    pathname.startsWith("/_next") ||
+    pathname.startsWith("/api") ||
+    pathname === "/favicon.ico"
   ) {
-    const url = request.nextUrl.clone()
-    url.pathname = "/login"
-    return NextResponse.redirect(url)
+    return NextResponse.next();
   }
 
-  // Redirect authenticated users away from login
-  if (user && request.nextUrl.pathname === "/login") {
-    const url = request.nextUrl.clone()
-    url.pathname = "/dashboard"
-    return NextResponse.redirect(url)
+  // Allow public and auth paths
+  if (PUBLIC_PATHS.has(pathname) || isAuthPath) {
+    return NextResponse.next();
   }
 
-  return supabaseResponse
+  // Unauthenticated — send to login
+  if (!accessToken) {
+    return redirectTo(request, "/login");
+  }
+
+  if (!hasValidRole) {
+    return redirectToLoginAndClearSession(request);
+  }
+
+  // Redirect legacy /dashboard/* to role-specific dashboard
+  if (pathname.startsWith("/dashboard")) {
+    return redirectTo(request, userRole === "admin" ? "/admin" : "/center");
+  }
+
+  // Role-based route protection
+  if (pathname.startsWith("/admin") && userRole !== "admin") {
+    return redirectTo(request, "/center");
+  }
+
+  if (pathname.startsWith("/center") && userRole !== "center") {
+    return redirectTo(request, "/admin");
+  }
+
+  return NextResponse.next();
 }

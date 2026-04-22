@@ -31,6 +31,7 @@ import {
   X,
   ChevronRight,
 } from "lucide-react";
+import Image from "next/image";
 interface DashboardShellProps {
   children: React.ReactNode;
   user: User;
@@ -120,7 +121,13 @@ export function DashboardShell({
           <div className="flex h-16 items-center justify-between px-4 border-b border-sidebar-border">
             <Link href="/dashboard" className="flex items-center gap-3">
               <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                <Shield className="w-5 h-5" />
+                <Image
+                  src="/icon.png"
+                  alt="Logo"
+                  width={40}
+                  height={40}
+                  style={{ borderRadius: 5 }}
+                />
               </div>
               <span className="font-semibold text-lg">EmergencyHub</span>
             </Link>

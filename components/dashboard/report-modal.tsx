@@ -86,7 +86,7 @@ export function ReportModal({
 
   if (!report) return null;
 
-  const reporter = users.find((u) => u.id === report.userId);
+  const reporter = users.find((user) => user.id === report.userId);
   const Icon = typeIcons[report.emergencyType?.toLowerCase()] || HelpCircle;
   const initials =
     reporter?.fullName
@@ -212,7 +212,7 @@ export function ReportModal({
             </h4>
             <div className="flex items-start gap-4 p-4 rounded-lg bg-muted/50">
               <Avatar className="w-12 h-12">
-                <AvatarImage src={reporter?.avatarUrl || undefined} />
+                <AvatarImage src={reporter?.photoUri || undefined} />
                 <AvatarFallback>{initials}</AvatarFallback>
               </Avatar>
               <div className="flex-1 space-y-2">

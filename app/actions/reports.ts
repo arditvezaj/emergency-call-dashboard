@@ -1,27 +1,39 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { cookies } from "next/headers";
+
+const API_BASE = (
+  process.env.NESTJS_API_URL ?? "http://localhost:3000/api"
+).replace(/\/+$/, "");
+
+async function getToken() {
+  const cookieStore = await cookies();
+  return cookieStore.get("access_token")?.value;
+}
 
 export async function updateReportStatus(
   reportId: string,
   status: string,
   note?: string,
 ): Promise<{ success: boolean; error?: string }> {
-  const supabase = await createClient();
+  const token = await getToken();
+  if (!token) return { success: false, error: "Not authenticated" };
 
-  const updateData: Record<string, unknown> = {
-    status,
-    updatedAt: new Date().toISOString(),
-  };
-  if (note) updateData.note = note;
+  const body: Record<string, unknown> = { status };
+  if (note) body.note = note;
 
-  const { error } = await supabase
-    .from("reports")
-    .update(updateData)
-    .eq("id", reportId);
+  const res = await fetch(`${API_BASE}/reports/${reportId}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(body),
+  });
 
-  if (error) {
-    return { success: false, error: error.message };
+  if (!res.ok) {
+    const text = await res.text();
+    return { success: false, error: text || `HTTP ${res.status}` };
   }
 
   return { success: true };

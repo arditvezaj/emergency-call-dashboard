@@ -5,8 +5,9 @@ import { createClient } from "@/lib/supabase/client";
 import type { Report, Notification } from "@/lib/types";
 import { toast } from "sonner";
 import { updateReportStatus as updateReportStatusAction } from "@/app/actions/reports";
+import { isReportInCenterScope } from "@/lib/center-scope";
 
-export function useRealtimeReports(centerId?: string) {
+export function useRealtimeReports(centerId?: string, centerType?: string | null) {
   const [reports, setReports] = useState<Report[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -22,13 +23,17 @@ export function useRealtimeReports(centerId?: string) {
         .limit(100);
 
       if (error) throw error;
-      setReports(data || []);
+      setReports(
+        (data || []).filter((report) =>
+          isReportInCenterScope(report, centerType),
+        ),
+      );
     } catch (error) {
       console.error("Error fetching reports:", error);
     } finally {
       setIsLoading(false);
     }
-  }, [supabase]);
+  }, [supabase, centerType]);
 
   const fetchNotifications = useCallback(async () => {
     if (!centerId) return;
@@ -125,6 +130,10 @@ export function useRealtimeReports(centerId?: string) {
             .single();
 
           if (newReport) {
+            if (!isReportInCenterScope(newReport, centerType)) {
+              return;
+            }
+
             setReports((prev) => [newReport, ...prev]);
 
             toast(`New Emergency Report`, {
@@ -148,9 +157,15 @@ export function useRealtimeReports(centerId?: string) {
             .single();
 
           if (updatedReport) {
-            setReports((prev) =>
-              prev.map((r) => (r.id === updatedReport.id ? updatedReport : r)),
-            );
+            setReports((prev) => {
+              if (!isReportInCenterScope(updatedReport, centerType)) {
+                return prev.filter((r) => r.id !== updatedReport.id);
+              }
+
+              return prev.map((r) =>
+                r.id === updatedReport.id ? updatedReport : r,
+              );
+            });
           }
         },
       )
@@ -177,7 +192,7 @@ export function useRealtimeReports(centerId?: string) {
       supabase.removeChannel(reportsChannel);
       supabase.removeChannel(notificationsChannel);
     };
-  }, [supabase, centerId, fetchReports, fetchNotifications]);
+  }, [supabase, centerId, centerType, fetchReports, fetchNotifications]);
 
   return {
     reports,

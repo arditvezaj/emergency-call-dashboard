@@ -22,6 +22,7 @@ interface EmergencyAlertProps {
   report: Report | null;
   users: ReportUser[];
   onDismiss: () => void;
+  reportBasePath?: string;
 }
 
 const typeIcons: Record<string, React.ElementType> = {
@@ -107,11 +108,10 @@ export function EmergencyAlert({
   report,
   users,
   onDismiss,
+  reportBasePath = "/center/reports",
 }: EmergencyAlertProps) {
   const router = useRouter();
   const stopAlarmRef = useRef<(() => void) | null>(null);
-
-  console.log(report);
 
   // Start alarm when a report appears
   useEffect(() => {
@@ -133,7 +133,7 @@ export function EmergencyAlert({
   const viewReport = useCallback(() => {
     stopAlarm();
     onDismiss();
-    router.push(`/dashboard/reports?id=${report?.id}`);
+    router.push(`${reportBasePath}?id=${report?.id}`);
   }, [stopAlarm, onDismiss, report, router]);
 
   if (!report) return null;

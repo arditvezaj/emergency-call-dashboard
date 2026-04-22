@@ -1,9 +1,14 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { Report, ReportUser } from "@/lib/types";
+import {
+  getReportTypesForCenter,
+  isReportInCenterScope,
+  REPORT_TYPE_LABELS,
+} from "@/lib/center-scope";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,16 +30,16 @@ import {
 import { ReportModal } from "./report-modal";
 import { format } from "date-fns";
 import {
-  Search,
-  Filter,
-  Flame,
-  ShieldAlert,
-  Car,
-  HelpCircle,
   Ambulance,
-  LifeBuoy,
+  Car,
   ChevronLeft,
   ChevronRight,
+  Filter,
+  Flame,
+  HelpCircle,
+  LifeBuoy,
+  Search,
+  ShieldAlert,
 } from "lucide-react";
 
 const PAGE_SIZE = 10;
@@ -43,6 +48,8 @@ interface ReportsTableProps {
   reports: Report[];
   users: ReportUser[];
   centerId: string;
+  centerType?: string | null;
+  basePath?: string;
 }
 
 const typeIcons: Record<string, React.ElementType> = {
@@ -63,12 +70,12 @@ const statusColors: Record<string, string> = {
 export function ReportsTable({
   reports: initialReports,
   users,
-  centerId,
+  centerType,
+  basePath = "/center/reports",
 }: ReportsTableProps) {
   const [reports, setReports] = useState(initialReports);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [typeFilter, setTypeFilter] = useState<string>("all");
   const [page, setPage] = useState(1);
   const [selectedReport, setSelectedReport] = useState<
     (Report & { reporter?: ReportUser }) | null
@@ -79,19 +86,17 @@ export function ReportsTable({
   const router = useRouter();
   const supabase = createClient();
 
-  // Check for report ID in URL params
   useEffect(() => {
     const reportId = searchParams.get("id");
-    if (reportId) {
-      const report = reports.find((r) => r.id === reportId);
-      if (report) {
-        setSelectedReport(report);
-        setModalOpen(true);
-      }
-    }
-  }, [searchParams, reports]);
+    if (!reportId) return;
 
-  // Subscribe to realtime updates
+    const report = reports.find((r) => r.id === reportId);
+    if (report) {
+      setSelectedReport(report);
+      setModalOpen(true);
+    }
+  }, [reports, searchParams]);
+
   useEffect(() => {
     const channel = supabase
       .channel("reports")
@@ -100,9 +105,13 @@ export function ReportsTable({
         { event: "*", schema: "public", table: "reports" },
         async (payload) => {
           if (payload.eventType === "INSERT") {
+            if (!isReportInCenterScope(payload.new as Report, centerType)) {
+              return;
+            }
+
             const { data: reporter } = await supabase
               .from("users")
-              .select("id, fullName, email, phoneNumber, avatarUrl")
+              .select("id, fullName, email, phoneNumber, photoUri")
               .eq("id", payload.new.userId)
               .single();
 
@@ -110,13 +119,24 @@ export function ReportsTable({
               reporter?: ReportUser;
             };
             setReports((prev) => [newReport, ...prev]);
-          } else if (payload.eventType === "UPDATE") {
-            setReports((prev) =>
-              prev.map((r) =>
-                r.id === payload.new.id ? { ...r, ...payload.new } : r,
-              ),
-            );
-          } else if (payload.eventType === "DELETE") {
+            return;
+          }
+
+          if (payload.eventType === "UPDATE") {
+            const updatedReport = payload.new as Report;
+            setReports((prev) => {
+              if (!isReportInCenterScope(updatedReport, centerType)) {
+                return prev.filter((r) => r.id !== updatedReport.id);
+              }
+
+              return prev.map((r) =>
+                r.id === updatedReport.id ? { ...r, ...updatedReport } : r,
+              );
+            });
+            return;
+          }
+
+          if (payload.eventType === "DELETE") {
             setReports((prev) => prev.filter((r) => r.id !== payload.old.id));
           }
         },
@@ -126,9 +146,8 @@ export function ReportsTable({
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [supabase]);
+  }, [centerType, supabase]);
 
-  // Filtered reports
   const filteredReports = useMemo(() => {
     let result = reports;
 
@@ -147,19 +166,12 @@ export function ReportsTable({
       result = result.filter((r) => r.status === statusFilter);
     }
 
-    if (typeFilter !== "all") {
-      result = result.filter(
-        (r) => r.emergencyType?.toLowerCase() === typeFilter,
-      );
-    }
-
     return result;
-  }, [reports, search, statusFilter, typeFilter]);
+  }, [reports, search, statusFilter]);
 
-  // Reset to page 1 whenever filters change
   useEffect(() => {
     setPage(1);
-  }, [search, statusFilter, typeFilter]);
+  }, [search, statusFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filteredReports.length / PAGE_SIZE));
   const pagedReports = filteredReports.slice(
@@ -168,15 +180,16 @@ export function ReportsTable({
   );
 
   const handleReportClick = (report: Report & { reporter?: ReportUser }) => {
-    setSelectedReport(report);
+    const reporter = users.find((user) => user.id === report.userId);
+    setSelectedReport({ ...report, reporter });
     setModalOpen(true);
-    router.push(`/dashboard/reports?id=${report.id}`, { scroll: false });
+    router.push(`${basePath}?id=${report.id}`, { scroll: false });
   };
 
   const handleCloseModal = () => {
     setModalOpen(false);
     setSelectedReport(null);
-    router.push("/dashboard/reports", { scroll: false });
+    router.push(basePath, { scroll: false });
   };
 
   const handleUpdateReport = (updatedReport: Report) => {
@@ -185,6 +198,7 @@ export function ReportsTable({
         r.id === updatedReport.id ? { ...r, ...updatedReport } : r,
       ),
     );
+
     if (selectedReport?.id === updatedReport.id) {
       setSelectedReport({ ...selectedReport, ...updatedReport });
     }
@@ -198,18 +212,18 @@ export function ReportsTable({
             <CardTitle className="text-lg">All Reports</CardTitle>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   placeholder="Search reports..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="pl-9 w-full sm:w-64"
+                  className="w-full pl-9 sm:w-64"
                 />
               </div>
               <div className="flex gap-2">
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
                   <SelectTrigger className="w-full sm:w-36">
-                    <Filter className="h-4 w-4 mr-2" />
+                    <Filter className="mr-2 h-4 w-4" />
                     <SelectValue placeholder="Status" />
                   </SelectTrigger>
                   <SelectContent>
@@ -217,20 +231,6 @@ export function ReportsTable({
                     <SelectItem value="Active">Active</SelectItem>
                     <SelectItem value="In Progress">In Progress</SelectItem>
                     <SelectItem value="Resolved">Resolved</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Select value={typeFilter} onValueChange={setTypeFilter}>
-                  <SelectTrigger className="w-full sm:w-36">
-                    <SelectValue placeholder="Type" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Types</SelectItem>
-                    <SelectItem value="fire">Fire</SelectItem>
-                    <SelectItem value="medical">Medical</SelectItem>
-                    <SelectItem value="violence">Violence</SelectItem>
-                    <SelectItem value="car crash">Car Crash</SelectItem>
-                    <SelectItem value="rescue">Rescue</SelectItem>
-                    <SelectItem value="other">Other</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -255,8 +255,8 @@ export function ReportsTable({
                 {pagedReports.length === 0 ? (
                   <TableRow>
                     <TableCell
-                      colSpan={7}
-                      className="text-center py-12 text-muted-foreground"
+                      colSpan={6}
+                      className="py-12 text-center text-muted-foreground"
                     >
                       No reports found
                     </TableCell>
@@ -266,7 +266,9 @@ export function ReportsTable({
                     const Icon =
                       typeIcons[report.emergencyType?.toLowerCase()] ||
                       HelpCircle;
-                    const reporter = users.find((u) => u.id === report.userId);
+                    const reporter = users.find(
+                      (user) => user.id === report.userId,
+                    );
 
                     return (
                       <TableRow
@@ -275,8 +277,8 @@ export function ReportsTable({
                         onClick={() => handleReportClick(report)}
                       >
                         <TableCell>
-                          <div className="w-9 h-9 rounded-lg bg-muted flex items-center justify-center">
-                            <Icon className="w-4 h-4 text-muted-foreground" />
+                          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted">
+                            <Icon className="h-4 w-4 text-muted-foreground" />
                           </div>
                         </TableCell>
                         <TableCell>
@@ -287,17 +289,17 @@ export function ReportsTable({
                             {reporter?.fullName || "Unknown"}
                           </p>
                         </TableCell>
-                        <TableCell className="text-muted-foreground text-sm">
+                        <TableCell className="text-sm text-muted-foreground">
                           {format(new Date(report.createdAt), "MMM d, yyyy")}
                         </TableCell>
                         <TableCell>
-                          <p className="text-sm text-muted-foreground truncate max-w-40">
-                            {report.locationAddress || "—"}
+                          <p className="max-w-40 truncate text-sm text-muted-foreground">
+                            {report.locationAddress || "-"}
                           </p>
                         </TableCell>
                         <TableCell>
                           <span
-                            className={`text-xs px-2.5 py-1 rounded-full ${
+                            className={`rounded-full px-2.5 py-1 text-xs ${
                               statusColors[report.status] ||
                               "bg-muted text-muted-foreground"
                             }`}
@@ -313,12 +315,11 @@ export function ReportsTable({
             </Table>
           </div>
 
-          {/* Pagination */}
-          <div className="flex items-center justify-between px-4 py-3 border-t border-border">
+          <div className="flex items-center justify-between border-t border-border px-4 py-3">
             <p className="text-sm text-muted-foreground">
               {filteredReports.length === 0
                 ? "No results"
-                : `${(page - 1) * PAGE_SIZE + 1}–${Math.min(
+                : `${(page - 1) * PAGE_SIZE + 1}-${Math.min(
                     page * PAGE_SIZE,
                     filteredReports.length,
                   )} of ${filteredReports.length} reports`}
@@ -337,19 +338,20 @@ export function ReportsTable({
                 .filter(
                   (p) => p === 1 || p === totalPages || Math.abs(p - page) <= 1,
                 )
-                .reduce<(number | "…")[]>((acc, p, idx, arr) => {
-                  if (idx > 0 && p - (arr[idx - 1] as number) > 1)
-                    acc.push("…");
+                .reduce<(number | "...")[]>((acc, p, idx, arr) => {
+                  if (idx > 0 && p - (arr[idx - 1] as number) > 1) {
+                    acc.push("...");
+                  }
                   acc.push(p);
                   return acc;
                 }, [])
                 .map((p, idx) =>
-                  p === "…" ? (
+                  p === "..." ? (
                     <span
                       key={`ellipsis-${idx}`}
-                      className="px-1 text-muted-foreground text-sm"
+                      className="px-1 text-sm text-muted-foreground"
                     >
-                      …
+                      ...
                     </span>
                   ) : (
                     <Button
