@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { markNotificationRead } from "@/app/actions/center";
+import { useAuth } from "@/lib/auth-context";
 import type { Notification } from "@/lib/types";
-import { isReportInCenterScope } from "@/lib/center-scope";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -23,8 +24,9 @@ import Link from "next/link";
 
 const typeIcons: Record<string, React.ElementType> = {
   fire: Flame,
+  police: ShieldAlert,
   medical: Ambulance,
-  violence: ShieldAlert,
+  ambulance: Ambulance,
   "car crash": Car,
   rescue: LifeBuoy,
   other: HelpCircle,
@@ -32,52 +34,39 @@ const typeIcons: Record<string, React.ElementType> = {
 
 interface CenterNotificationsProps {
   initialNotifications: Notification[];
-  centerType?: string | null;
 }
 
 export function CenterNotifications({
   initialNotifications,
-  centerType,
 }: CenterNotificationsProps) {
   const [notifications, setNotifications] =
     useState<Notification[]>(initialNotifications);
   const supabase = createClient();
+  const router = useRouter();
+  const { user } = useAuth();
 
   useEffect(() => {
     const channel = supabase
       .channel("center-notifications-page")
       .on(
         "postgres_changes",
-        { event: "INSERT", schema: "public", table: "notifications" },
-        async (payload) => {
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "notifications",
+          filter: user?.id ? `center_id=eq.${user.id}` : undefined,
+        },
+        (payload) => {
           const notification = payload.new as Notification;
-          const reportId = notification.report_id ?? notification.reportId;
-
-          if (!reportId) {
-            return;
-          }
-
-          const { data: report } = await supabase
-            .from("reports")
-            .select("*")
-            .eq("id", reportId)
-            .single();
-
-          if (!isReportInCenterScope(report, centerType)) {
-            return;
-          }
-
-          setNotifications((prev) => [
-            { ...notification, report: report ?? undefined },
-            ...prev,
-          ]);
+          setNotifications((prev) => [notification, ...prev]);
+          router.refresh();
         },
       )
       .subscribe();
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [centerType, supabase]);
+  }, [router, supabase, user?.id]);
 
   const handleMarkRead = async (id: string) => {
     await markNotificationRead(id);

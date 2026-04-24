@@ -39,11 +39,7 @@ export default async function ReportsPage() {
           </div>
         }
       >
-        <ReportsTable
-          reports={reports || []}
-          users={users || []}
-          centerId={user.id}
-        />
+        <ReportsTable reports={reports || []} users={users || []} />
       </Suspense>
     </div>
   );

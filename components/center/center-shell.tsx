@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import type { AuthUser, Report, ReportUser } from "@/lib/types";
-import { isReportInCenterScope } from "@/lib/center-scope";
+import { getCenterReport } from "@/app/actions/center";
+import type { AuthUser, Notification, Report } from "@/lib/types";
 import { useAuth } from "@/lib/auth-context";
 import { EmergencyAlert } from "@/components/dashboard/emergency-alert";
 import { NotificationBell } from "@/components/dashboard/notification-bell";
@@ -47,39 +47,45 @@ const navigation = [
 
 export function CenterShell({ children, user }: CenterShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [users, setUsers] = useState<ReportUser[]>([]);
   const [incomingReport, setIncomingReport] = useState<Report | null>(null);
   const pathname = usePathname();
+  const router = useRouter();
   const { signOut } = useAuth();
   const supabase = createClient();
 
   useEffect(() => {
-    supabase
-      .from("users")
-      .select("*")
-      .then(({ data }) => {
-        if (data) setUsers(data as ReportUser[]);
-      });
-  }, [supabase]);
-
-  useEffect(() => {
     const channel = supabase
-      .channel("center-new-reports")
+      .channel("center-shell-alerts")
       .on(
         "postgres_changes",
-        { event: "INSERT", schema: "public", table: "reports" },
-        (payload) => {
-          const report = payload.new as Report;
-          if (isReportInCenterScope(report, user.centerType)) {
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "notifications",
+          filter: `center_id=eq.${user.id}`,
+        },
+        async (payload) => {
+          const notification = payload.new as Notification;
+          const reportId = notification.report_id ?? notification.reportId;
+
+          router.refresh();
+
+          if (!reportId) {
+            return;
+          }
+
+          const report = await getCenterReport(reportId);
+          if (report) {
             setIncomingReport(report);
           }
         },
       )
       .subscribe();
+
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [supabase, user.centerType]);
+  }, [router, supabase, user.id]);
 
   const initials = user.centerName
     ? user.centerName
@@ -193,7 +199,6 @@ export function CenterShell({ children, user }: CenterShellProps) {
           <div className="flex items-center gap-2">
             <NotificationBell
               centerId={user.id}
-              centerType={user.centerType}
               reportBasePath="/center/reports"
             />
 
@@ -240,7 +245,7 @@ export function CenterShell({ children, user }: CenterShellProps) {
 
       <EmergencyAlert
         report={incomingReport}
-        users={users}
+        users={[]}
         onDismiss={() => setIncomingReport(null)}
         reportBasePath="/center/reports"
       />

@@ -56,12 +56,17 @@ import { Loader2, Pencil, Plus, Search, Trash2 } from "lucide-react";
 
 const CENTER_TYPES = [
   "police",
-  "fire",
-  "medical",
   "ambulance",
-  "rescue",
-  "other",
+  "medical",
+  "firefighters",
 ] as const;
+
+const CENTER_TYPE_LABELS: Record<(typeof CENTER_TYPES)[number], string> = {
+  police: "Police",
+  ambulance: "Ambulance",
+  medical: "Medical",
+  firefighters: "Firefighters",
+};
 
 interface CentersTableProps {
   centers: AdminCenter[];
@@ -283,7 +288,7 @@ function EditCenterDialog({
   const [form, setForm] = useState({
     email: center.email,
     centerName: center.centerName,
-    centerType: center.centerType || "other",
+    centerType: center.centerType || "police",
     locationAddress: center.locationAddress ?? "",
     latitude: center.latitude?.toString() ?? "",
     longitude: center.longitude?.toString() ?? "",
@@ -368,7 +373,7 @@ function EditCenterDialog({
                 <SelectContent>
                   {CENTER_TYPES.map((type) => (
                     <SelectItem key={type} value={type} className="capitalize">
-                      {type.charAt(0).toUpperCase() + type.slice(1)}
+                      {CENTER_TYPE_LABELS[type]}
                     </SelectItem>
                   ))}
                 </SelectContent>

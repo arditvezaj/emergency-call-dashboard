@@ -38,6 +38,7 @@ import {
   LifeBuoy,
   Ambulance,
   ShieldAlert,
+  FileText,
 } from "lucide-react";
 
 interface ReportModalProps {
@@ -50,8 +51,9 @@ interface ReportModalProps {
 
 const typeIcons: Record<string, React.ElementType> = {
   fire: Flame,
+  police: ShieldAlert,
   medical: Ambulance,
-  violence: ShieldAlert,
+  ambulance: Ambulance,
   "car crash": Car,
   rescue: LifeBuoy,
   other: HelpCircle,
@@ -80,7 +82,7 @@ export function ReportModal({
   useEffect(() => {
     if (report) {
       setStatus(report.status);
-      setNote("");
+      setNote(report.note ?? "");
     }
   }, [report?.id]);
 
@@ -102,7 +104,7 @@ export function ReportModal({
     const result = await updateReportStatusAction(
       report.id,
       status,
-      note || undefined,
+      note,
     );
 
     if (!result.success) {
@@ -111,13 +113,19 @@ export function ReportModal({
       return;
     }
 
-    const updateData: Partial<Report> = {
+    const responseReport =
+      result.report &&
+      typeof result.report === "object" &&
+      "id" in result.report
+        ? (result.report as Report)
+        : null;
+    const updateData: Partial<Report> = responseReport ?? {
       status,
+      note,
       updatedAt: new Date().toISOString(),
     };
 
     onUpdate({ ...report, ...updateData });
-    setNote("");
     toast.success("Report status updated");
     setUpdating(false);
   };
@@ -165,6 +173,16 @@ export function ReportModal({
             </p>
           </div>
 
+          {report.note && (
+            <div className="rounded-lg border border-border bg-muted/40 p-4">
+              <div className="mb-2 flex items-center gap-2 text-sm font-medium text-foreground">
+                <FileText className="h-4 w-4" />
+                Note
+              </div>
+              <p className="text-sm text-muted-foreground">{report.note}</p>
+            </div>
+          )}
+
           <Separator />
 
           {/* Details Grid */}
@@ -177,6 +195,9 @@ export function ReportModal({
               </div>
               <p className="text-sm text-muted-foreground">
                 {report.locationAddress || "Not specified"}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Lat {report.latitude ?? "-"} / Lng {report.longitude ?? "-"}
               </p>
               {report.latitude && report.longitude && (
                 <Button
@@ -199,6 +220,15 @@ export function ReportModal({
               </div>
               <p className="text-sm text-muted-foreground">
                 {format(new Date(report.createdAt), "MMMM d, yyyy 'at' h:mm a")}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Updated{" "}
+                {report.updatedAt
+                  ? format(
+                      new Date(report.updatedAt),
+                      "MMMM d, yyyy 'at' h:mm a",
+                    )
+                  : "not yet"}
               </p>
             </div>
           </div>
@@ -276,7 +306,7 @@ export function ReportModal({
                 <Label htmlFor="note">Internal Notes</Label>
                 <Textarea
                   id="note"
-                  placeholder="Add notes about this report..."
+                  placeholder="Team dispatched, caller updated..."
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   className="resize-none"
@@ -293,7 +323,10 @@ export function ReportModal({
           </Button>
           <Button
             onClick={handleUpdateStatus}
-            disabled={updating || status === report.status}
+            disabled={
+              updating ||
+              (status === report.status && note === (report.note ?? ""))
+            }
           >
             {updating && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
             Update Status

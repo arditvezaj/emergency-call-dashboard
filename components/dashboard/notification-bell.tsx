@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import {
+  getCenterNotifications,
+  markNotificationRead,
+} from "@/app/actions/center";
 import type { Notification, Report } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,33 +28,26 @@ import {
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
 import Link from "next/link";
-import { isReportInCenterScope } from "@/lib/center-scope";
 
 interface NotificationBellProps {
   centerId: string;
-  centerType?: string | null;
   reportBasePath?: string;
 }
 
 const typeIcons: Record<string, React.ElementType> = {
   fire: Flame,
-  medical: Ambulance,
+  police: ShieldAlert,
   violence: ShieldAlert,
+  medical: Ambulance,
+  ambulance: Ambulance,
+  crash: Car,
   "car crash": Car,
   rescue: LifeBuoy,
   other: HelpCircle,
 };
 
-const priorityColors: Record<string, string> = {
-  critical: "bg-destructive text-destructive-foreground",
-  high: "bg-chart-2 text-white",
-  medium: "bg-warning text-warning-foreground",
-  low: "bg-muted text-muted-foreground",
-};
-
 export function NotificationBell({
   centerId,
-  centerType,
   reportBasePath = "/center/reports",
 }: NotificationBellProps) {
   const [notifications, setNotifications] = useState<
@@ -58,34 +56,17 @@ export function NotificationBell({
   const [unreadCount, setUnreadCount] = useState(0);
   const [open, setOpen] = useState(false);
   const supabase = createClient();
+  const router = useRouter();
 
   useEffect(() => {
-    // Fetch initial notifications
     const fetchNotifications = async () => {
-      const { data } = await supabase
-        .from("notifications")
-        .select(
-          `
-          *,
-          report:reports(*)
-        `,
-        )
-        .eq("center_id", centerId)
-        .order("createdAt", { ascending: false })
-        .limit(20);
-
-      if (data) {
-        const scopedNotifications = data.filter((notification) =>
-          isReportInCenterScope(notification.report, centerType),
-        );
-        setNotifications(scopedNotifications);
-        setUnreadCount(scopedNotifications.filter((n) => !n.is_read).length);
-      }
+      const data = await getCenterNotifications();
+      setNotifications(data.slice(0, 20));
+      setUnreadCount(data.filter((n) => !(n.is_read || n.isRead)).length);
     };
 
     fetchNotifications();
 
-    // Subscribe to realtime notifications
     const channel = supabase
       .channel("notifications")
       .on(
@@ -96,26 +77,13 @@ export function NotificationBell({
           table: "notifications",
           filter: `center_id=eq.${centerId}`,
         },
-        async (payload) => {
+        (payload) => {
           const newNotification = payload.new as Notification;
 
-          // Fetch the associated report
-          const { data: report } = await supabase
-            .from("reports")
-            .select("*")
-            .eq("id", newNotification.report_id)
-            .single();
-
-          const fullNotification = { ...newNotification, report };
-
-          if (!isReportInCenterScope(report, centerType)) {
-            return;
-          }
-
-          setNotifications((prev) => [fullNotification, ...prev].slice(0, 20));
+          setNotifications((prev) => [newNotification, ...prev].slice(0, 20));
           setUnreadCount((prev) => prev + 1);
+          router.refresh();
 
-          // Show toast notification
           toast.warning(newNotification.title, {
             description: newNotification.message,
             action: {
@@ -132,10 +100,10 @@ export function NotificationBell({
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [centerId, centerType, reportBasePath, supabase]);
+  }, [centerId, reportBasePath, router, supabase]);
 
   const markAsRead = async (id: string) => {
-    await supabase.from("notifications").update({ is_read: true }).eq("id", id);
+    await markNotificationRead(id);
 
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)),
@@ -144,11 +112,8 @@ export function NotificationBell({
   };
 
   const markAllAsRead = async () => {
-    await supabase
-      .from("notifications")
-      .update({ is_read: true })
-      .eq("center_id", centerId)
-      .eq("is_read", false);
+    const unread = notifications.filter((n) => !(n.is_read || n.isRead));
+    await Promise.all(unread.map((n) => markNotificationRead(n.id)));
 
     setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
     setUnreadCount(0);
@@ -191,14 +156,24 @@ export function NotificationBell({
             <div className="divide-y divide-border">
               {notifications.map((notification) => {
                 const Icon = notification.report?.emergencyType
-                  ? typeIcons[notification.report.emergencyType] ||
-                    AlertTriangle
+                  ? typeIcons[
+                      notification.report.emergencyType.toLowerCase() ===
+                      "crash"
+                        ? "car crash"
+                        : notification.report.emergencyType.toLowerCase()
+                    ] || AlertTriangle
                   : AlertTriangle;
+                const reportId =
+                  notification.report_id ?? notification.reportId;
 
                 return (
                   <Link
                     key={notification.id}
-                    href={`${reportBasePath}?id=${notification.report_id}`}
+                    href={
+                      reportId
+                        ? `${reportBasePath}?id=${reportId}`
+                        : reportBasePath
+                    }
                     onClick={() => {
                       if (!notification.is_read) {
                         markAsRead(notification.id);

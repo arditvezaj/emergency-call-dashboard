@@ -29,6 +29,7 @@ const typeIcons: Record<string, React.ElementType> = {
   fire: Flame,
   medical: Ambulance,
   violence: ShieldAlert,
+  crash: Car,
   "car crash": Car,
   rescue: LifeBuoy,
   other: HelpCircle,
@@ -38,6 +39,7 @@ const typeColors: Record<string, string> = {
   fire: "text-orange-500",
   medical: "text-blue-500",
   violence: "text-red-500",
+  crash: "text-yellow-500",
   "car crash": "text-yellow-500",
   rescue: "text-cyan-500",
   other: "text-muted-foreground",
@@ -139,7 +141,10 @@ export function EmergencyAlert({
   if (!report) return null;
 
   const reporter = users.find((u) => u.id === report.userId);
-  const typeKey = report.emergencyType?.toLowerCase() ?? "other";
+  const typeKey =
+    report.emergencyType?.toLowerCase() === "crash"
+      ? "car crash"
+      : report.emergencyType?.toLowerCase() ?? "other";
   const Icon = typeIcons[typeKey] || HelpCircle;
   const iconColor = typeColors[typeKey] || "text-muted-foreground";
 

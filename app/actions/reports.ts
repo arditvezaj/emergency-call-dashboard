@@ -1,6 +1,7 @@
 "use server";
 
 import { cookies } from "next/headers";
+import { revalidatePath } from "next/cache";
 
 const API_BASE = (
   process.env.NESTJS_API_URL ?? "http://localhost:3000/api"
@@ -14,13 +15,13 @@ async function getToken() {
 export async function updateReportStatus(
   reportId: string,
   status: string,
-  note?: string,
-): Promise<{ success: boolean; error?: string }> {
+  note?: string | null,
+): Promise<{ success: boolean; error?: string; report?: unknown }> {
   const token = await getToken();
   if (!token) return { success: false, error: "Not authenticated" };
 
   const body: Record<string, unknown> = { status };
-  if (note) body.note = note;
+  if (note !== undefined) body.note = note;
 
   const res = await fetch(`${API_BASE}/reports/${reportId}`, {
     method: "PATCH",
@@ -36,5 +37,9 @@ export async function updateReportStatus(
     return { success: false, error: text || `HTTP ${res.status}` };
   }
 
-  return { success: true };
+  const report = await res.json().catch(() => undefined);
+  revalidatePath("/center");
+  revalidatePath("/center/reports");
+
+  return { success: true, report };
 }

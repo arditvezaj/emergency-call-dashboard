@@ -6,14 +6,36 @@ import { ReportsByTypeChart } from "@/components/dashboard/reports-by-type-chart
 import { ReportsByStatusChart } from "@/components/dashboard/reports-by-status-chart";
 import { RecentReports } from "@/components/dashboard/recent-reports";
 import {
-  appendReportTypesToPath,
-  filterNotificationsForCenter,
-  filterReportsForCenter,
   getReportTypesForCenter,
-  isReportInCenterScope,
+  normalizeReportType,
   REPORT_TYPE_LABELS,
 } from "@/lib/center-scope";
-import type { Report, Notification, PaginatedResponse } from "@/lib/types";
+import type {
+  AuthUser,
+  Notification,
+  PaginatedResponse,
+  Report,
+} from "@/lib/types";
+
+const EMERGENCY_TYPES = [
+  "Car Crash",
+  "Medical",
+  "Fire",
+  "Violence",
+  "Rescue",
+  "Other",
+];
+
+function readCenterType(user: {
+  centerType?: unknown;
+  center_type?: unknown;
+}) {
+  return typeof user.centerType === "string"
+    ? user.centerType
+    : typeof user.center_type === "string"
+      ? user.center_type
+      : null;
+}
 
 export default async function CenterPage() {
   const cookieStore = await cookies();
@@ -24,62 +46,52 @@ export default async function CenterPage() {
   let activeCount = 0;
   let inProgressCount = 0;
   let resolvedCount = 0;
-  const centerType = user.centerType ?? null;
+  let centerType = readCenterType(user);
+
+  if (!centerType) {
+    const profile = await api.get<AuthUser>("/profile").catch(() => null);
+    centerType = profile ? readCenterType(profile) : null;
+  }
+
+  const reportTypes = getReportTypesForCenter(centerType);
 
   try {
+    if (reportTypes.length === 0) {
+      throw new Error("Center type is not configured for report filtering");
+    }
+
     const [activeRes, inProgressRes, resolvedRes, reportsRes, notifRes] =
       await Promise.all([
+        api.get<PaginatedResponse<Report>>("/reports?status=Active&limit=100"),
         api.get<PaginatedResponse<Report>>(
-          appendReportTypesToPath("/reports?status=Active&limit=100", centerType),
-        ),
-        api.get<PaginatedResponse<Report>>(
-          appendReportTypesToPath(
-            "/reports?status=In%20Progress&limit=100",
-            centerType,
-          ),
+          "/reports?status=In%20Progress&limit=100",
         ),
         api.get<PaginatedResponse<Report>>(
-          appendReportTypesToPath(
-            "/reports?status=Resolved&limit=100",
-            centerType,
-          ),
+          "/reports?status=Resolved&limit=100",
         ),
-        api.get<PaginatedResponse<Report>>(
-          appendReportTypesToPath("/reports?limit=100", centerType),
-        ),
-        api.get<Notification[]>(
-          appendReportTypesToPath("/notifications", centerType),
-        ),
+        api.get<PaginatedResponse<Report>>("/reports?limit=100"),
+        api.get<Notification[]>("/notifications"),
       ]);
 
-    const activeReports = filterReportsForCenter(activeRes.data, centerType);
-    const inProgressReports = filterReportsForCenter(
-      inProgressRes.data,
-      centerType,
-    );
-    const resolvedReports = filterReportsForCenter(resolvedRes.data, centerType);
+    const isAllowedType = (report: Report) =>
+      reportTypes.includes(normalizeReportType(report.emergencyType) ?? "");
+    const activeReports = activeRes.data.filter(isAllowedType);
+    const inProgressReports = inProgressRes.data.filter(isAllowedType);
+    const resolvedReports = resolvedRes.data.filter(isAllowedType);
 
-    activeCount = activeRes.data.every((report) =>
-      isReportInCenterScope(report, centerType),
-    )
-      ? activeRes.total
+    activeCount = activeRes.data.every(isAllowedType)
+      ? activeRes.total ?? activeReports.length
       : activeReports.length;
-    inProgressCount = inProgressRes.data.every((report) =>
-      isReportInCenterScope(report, centerType),
-    )
-      ? inProgressRes.total
+    inProgressCount = inProgressRes.data.every(isAllowedType)
+      ? inProgressRes.total ?? inProgressReports.length
       : inProgressReports.length;
-    resolvedCount = resolvedRes.data.every((report) =>
-      isReportInCenterScope(report, centerType),
-    )
-      ? resolvedRes.total
+    resolvedCount = resolvedRes.data.every(isAllowedType)
+      ? resolvedRes.total ?? resolvedReports.length
       : resolvedReports.length;
-    reports = filterReportsForCenter(reportsRes.data, centerType).slice(0, 20);
-    notifications = Array.isArray(notifRes)
-      ? filterNotificationsForCenter(notifRes, centerType)
-      : [];
+    reports = reportsRes.data.filter(isAllowedType).slice(0, 20);
+    notifications = Array.isArray(notifRes) ? notifRes : [];
   } catch {
-    // API unreachable — render with empty data
+    // API unreachable - render with empty data
   }
 
   const stats = {
@@ -90,20 +102,24 @@ export default async function CenterPage() {
     criticalReports: 0,
   };
 
-  // Reports by type
-  const typeMap = reports.reduce<Record<string, number>>((acc, r) => {
-    const key = r.emergencyType?.toLowerCase() ?? "other";
+  const typeMap = reports.reduce<Record<string, number>>((acc, report) => {
+    const key = normalizeReportType(report.emergencyType) ?? "other";
     acc[key] = (acc[key] ?? 0) + 1;
     return acc;
   }, {});
-  const typeData = getReportTypesForCenter(centerType).map((type) => ({
-    type: REPORT_TYPE_LABELS[type] ?? type,
-    count: typeMap[type] ?? 0,
-  }));
+  const typeData =
+    reportTypes.length > 0
+      ? reportTypes.map((reportType) => ({
+          type: REPORT_TYPE_LABELS[reportType] ?? reportType,
+          count: typeMap[reportType] ?? 0,
+        }))
+      : EMERGENCY_TYPES.map((type) => ({
+          type,
+          count: typeMap[normalizeReportType(type) ?? type.toLowerCase()] ?? 0,
+        }));
 
-  // Reports by status
-  const statusMap = reports.reduce<Record<string, number>>((acc, r) => {
-    acc[r.status] = (acc[r.status] ?? 0) + 1;
+  const statusMap = reports.reduce<Record<string, number>>((acc, report) => {
+    acc[report.status] = (acc[report.status] ?? 0) + 1;
     return acc;
   }, {});
   const statusData = Object.entries(statusMap).map(([status, count]) => ({
@@ -111,7 +127,6 @@ export default async function CenterPage() {
     count,
   }));
 
-  // Reports over last 7 days
   const last7Days = Array.from({ length: 7 }, (_, i) => {
     const d = new Date();
     d.setDate(d.getDate() - (6 - i));
@@ -119,7 +134,8 @@ export default async function CenterPage() {
   });
   const reportsOverTime = last7Days.map((date) => ({
     date,
-    count: reports.filter((r) => r.createdAt?.startsWith(date)).length,
+    count: reports.filter((report) => report.createdAt?.startsWith(date))
+      .length,
   }));
 
   const recentReports = reports.slice(0, 5);
@@ -132,7 +148,7 @@ export default async function CenterPage() {
           Dashboard
         </h1>
         <p className="text-muted-foreground">
-          {user.centerName ?? "Emergency Center"} — overview and recent activity
+          {user.centerName ?? "Emergency Center"} - overview and recent activity
         </p>
       </div>
 
@@ -152,25 +168,25 @@ export default async function CenterPage() {
 
       {recentNotifications.length > 0 && (
         <div>
-          <h2 className="text-lg font-semibold mb-3">Recent Notifications</h2>
+          <h2 className="mb-3 text-lg font-semibold">Recent Notifications</h2>
           <div className="space-y-2">
-            {recentNotifications.map((n) => (
+            {recentNotifications.map((notification) => (
               <div
-                key={n.id}
-                className={`flex items-start gap-3 p-4 rounded-lg border ${
-                  !(n.is_read || n.isRead)
-                    ? "bg-primary/5 border-primary/20"
+                key={notification.id}
+                className={`flex items-start gap-3 rounded-lg border p-4 ${
+                  !(notification.is_read || notification.isRead)
+                    ? "border-primary/20 bg-primary/5"
                     : "border-border"
                 }`}
               >
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium">{n.title}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    {n.message}
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium">{notification.title}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {notification.message}
                   </p>
                 </div>
-                {!(n.is_read || n.isRead) && (
-                  <div className="shrink-0 w-2 h-2 rounded-full bg-primary mt-1.5" />
+                {!(notification.is_read || notification.isRead) && (
+                  <div className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />
                 )}
               </div>
             ))}

@@ -20,12 +20,17 @@ import { Loader2 } from "lucide-react";
 
 const CENTER_TYPES = [
   "police",
-  "fire",
-  "medical",
   "ambulance",
-  "rescue",
-  "other",
+  "medical",
+  "firefighters",
 ] as const;
+
+const CENTER_TYPE_LABELS: Record<(typeof CENTER_TYPES)[number], string> = {
+  police: "Police",
+  ambulance: "Ambulance",
+  medical: "Medical",
+  firefighters: "Firefighters",
+};
 
 export function CreateCenterForm() {
   const router = useRouter();
@@ -34,7 +39,7 @@ export function CreateCenterForm() {
     email: "",
     password: "",
     centerName: "",
-    centerType: "other",
+    centerType: "police",
     locationAddress: "",
     latitude: "",
     longitude: "",
@@ -130,7 +135,7 @@ export function CreateCenterForm() {
               <SelectContent>
                 {CENTER_TYPES.map((t) => (
                   <SelectItem key={t} value={t} className="capitalize">
-                    {t.charAt(0).toUpperCase() + t.slice(1)}
+                    {CENTER_TYPE_LABELS[t]}
                   </SelectItem>
                 ))}
               </SelectContent>
