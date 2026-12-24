@@ -1,11 +1,15 @@
-export type ReportStatus = "Active" | "In Progress" | "Resolved";
+export type ReportStatus = "Active" | "In Progress" | "Resolved" | "Cancelled";
+export type Severity = "low" | "medium" | "high" | "critical";
+export type Role = "center" | "admin";
 
-// --- Auth ---
+export type ActionResult<T = unknown> =
+  | { success: true; data: T }
+  | { success: false; error: string };
 
 export interface AuthUser {
   id: string;
   email: string;
-  role: "center" | "admin";
+  role: Role;
   fullName: string | null;
   centerName?: string | null;
   centerType?: string | null;
@@ -22,86 +26,92 @@ export interface AuthUser {
   description?: string | null;
 }
 
-// --- Legacy Supabase types (kept for compatibility) ---
-
-export interface EmergencyCenter {
+export interface Reporter {
   id: string;
-  name: string;
-  email: string;
-  phoneNumber: string;
-  address: string;
-  city: string;
-  state: string;
-  country: string;
-  postal_code: string;
-  logo_uri: string | null;
-  timezone: string;
-  is_active: boolean;
-  createdAt: string;
-  updatedAt: string;
-}
-
-// --- Shared ---
-
-export interface ReportUser {
-  id: string;
-  fullName: string;
-  email?: string | null;
-  phoneNumber?: string | null;
-  photoUri?: string | null;
-  createdAt?: string;
+  fullName: string | null;
+  email: string | null;
+  phoneNumber: string | null;
+  // Only while the report is open
+  dateOfBirth?: string | null;
+  height?: number | null;
+  weight?: number | null;
+  bloodType?: string | null;
+  allergies?: string[] | null;
+  conditions?: string[] | null;
+  medications?: string | null;
 }
 
 export interface Report {
   id: string;
   emergencyType: string;
-  latitude: number | null;
-  longitude: number | null;
+  latitude: number;
+  longitude: number;
+  locationAccuracy?: number | null;
   locationAddress: string | null;
   details: string;
   status: ReportStatus;
-  userId: string;
-  centerId?: string | null;
-  note?: string | null;
+  severity?: Severity;
+  userId: string | null;
+  centerId: string | null;
+  note: string | null;
   createdAt: string;
-  updatedAt?: string | null;
-  reporter?: ReportUser;
+  updatedAt: string | null;
+  reporter?: Reporter | null;
+}
+
+export interface ReportEvent {
+  type:
+    | "created"
+    | "status_changed"
+    | "assigned"
+    | "location_updated"
+    | "cancelled";
+  fromStatus: ReportStatus | null;
+  toStatus: ReportStatus | null;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface ReportDetails extends Report {
+  center: {
+    id: string;
+    centerName: string | null;
+    phoneNumber: string | null;
+    emergencyPhoneNumber: string | null;
+  } | null;
+  timeline: ReportEvent[];
+  emergencyContacts?: {
+    name: string;
+    phoneNumber: string;
+    relationship: string | null;
+  }[];
+}
+
+export interface ReportStats {
+  total: number;
+  byStatus: Record<ReportStatus, number>;
+  openCritical: number;
+  days: number;
+  byType: Record<string, number>;
+  byDay: { date: string; count: number }[];
+  avgResponseMinutes: number | null;
 }
 
 export interface Notification {
   id: string;
-  center_id: string;
-  centerId?: string;
-  report_id: string;
-  reportId?: string;
+  report_id: string | null;
   title: string;
   message: string;
   is_read: boolean;
-  isRead?: boolean;
   createdAt: string;
-  report?: Report;
+  report?: Report | null;
 }
-
-export interface DashboardStats {
-  totalReports: number;
-  activeReports: number;
-  resolvedReports: number;
-  reportsByType: { type: string; count: number }[];
-  reportsByStatus: { status: ReportStatus; count: number }[];
-  reportsOverTime: { date: string; count: number }[];
-}
-
-// --- Admin ---
 
 export interface AdminStats {
   totalUsers: number;
   totalCenters: number;
   totalReports: number;
-  reportsByStatus: {
-    Active: number;
-    "In Progress": number;
-    Resolved: number;
-  };
+  reportsByStatus: Record<ReportStatus, number>;
 }
 
 export interface AdminUser {
@@ -127,7 +137,7 @@ export interface AdminCenter {
   createdAt: string;
 }
 
-export interface PaginatedResponse<T> {
+export interface Paginated<T> {
   data: T[];
   total: number;
   page: number;
