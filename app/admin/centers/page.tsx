@@ -1,20 +1,17 @@
 import { api } from "@/lib/api";
 import { CentersTable } from "@/components/admin/centers-table";
-import type { AdminCenter, PaginatedResponse } from "@/lib/types";
+import { PageLinks } from "@/components/admin/page-links";
+import type { AdminCenter, Paginated } from "@/lib/types";
 
-export default async function AdminCentersPage() {
-  let centers: AdminCenter[] = [];
-  let total = 0;
-
-  try {
-    const res = await api.get<PaginatedResponse<AdminCenter>>(
-      "/admin/centers?limit=100",
-    );
-    centers = res.data;
-    total = res.total;
-  } catch {
-    // render empty
-  }
+export default async function AdminCentersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
+  const page = Math.max(1, Math.floor(Number((await searchParams).page)) || 1);
+  const { data, total, limit } = await api.get<Paginated<AdminCenter>>(
+    `/admin/centers?limit=50&page=${page}`,
+  );
 
   return (
     <div className="space-y-6">
@@ -22,12 +19,10 @@ export default async function AdminCentersPage() {
         <h1 className="text-2xl font-bold tracking-tight text-foreground">
           Centers
         </h1>
-        <p className="text-muted-foreground">
-          Manage emergency response centers
-        </p>
+        <p className="text-muted-foreground">Manage emergency response centers</p>
       </div>
-
-      <CentersTable centers={centers} total={total} />
+      <CentersTable key={page} centers={data} total={total} />
+      <PageLinks page={page} pages={Math.ceil(total / limit)} />
     </div>
   );
 }

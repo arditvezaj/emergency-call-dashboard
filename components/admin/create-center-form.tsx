@@ -15,22 +15,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { CENTER_TYPES } from "@/lib/center-types";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
-
-const CENTER_TYPES = [
-  "police",
-  "ambulance",
-  "medical",
-  "firefighters",
-] as const;
-
-const CENTER_TYPE_LABELS: Record<(typeof CENTER_TYPES)[number], string> = {
-  police: "Police",
-  ambulance: "Ambulance",
-  medical: "Medical",
-  firefighters: "Firefighters",
-};
 
 export function CreateCenterForm() {
   const router = useRouter();
@@ -61,7 +48,6 @@ export function CreateCenterForm() {
     };
     if (!form.latitude) delete payload.latitude;
     if (!form.longitude) delete payload.longitude;
-    if (!form.phoneNumber) delete payload.phoneNumber;
     if (!form.logoUri) delete payload.logoUri;
 
     const result = await createCenter(payload);
@@ -133,9 +119,9 @@ export function CreateCenterForm() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {CENTER_TYPES.map((t) => (
-                  <SelectItem key={t} value={t} className="capitalize">
-                    {CENTER_TYPE_LABELS[t]}
+                {CENTER_TYPES.map(({ value, label }) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -179,9 +165,10 @@ export function CreateCenterForm() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="phoneNumber">Phone Number</Label>
+            <Label htmlFor="phoneNumber">Phone Number *</Label>
             <Input
               id="phoneNumber"
+              required
               value={form.phoneNumber}
               onChange={(e) => set("phoneNumber")(e.target.value)}
               placeholder="+1 (555) 000-0000"

@@ -50,23 +50,10 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { CENTER_TYPES } from "@/lib/center-types";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { Loader2, Pencil, Plus, Search, Trash2 } from "lucide-react";
-
-const CENTER_TYPES = [
-  "police",
-  "ambulance",
-  "medical",
-  "firefighters",
-] as const;
-
-const CENTER_TYPE_LABELS: Record<(typeof CENTER_TYPES)[number], string> = {
-  police: "Police",
-  ambulance: "Ambulance",
-  medical: "Medical",
-  firefighters: "Firefighters",
-};
 
 interface CentersTableProps {
   centers: AdminCenter[];
@@ -325,7 +312,7 @@ function EditCenterDialog({
     onUpdated({
       ...center,
       ...payload,
-      ...(result.center ?? {}),
+      ...result.data,
     });
     toast.success("Center updated");
     setSaving(false);
@@ -371,9 +358,9 @@ function EditCenterDialog({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {CENTER_TYPES.map((type) => (
-                    <SelectItem key={type} value={type} className="capitalize">
-                      {CENTER_TYPE_LABELS[type]}
+                  {CENTER_TYPES.map(({ value, label }) => (
+                    <SelectItem key={value} value={value}>
+                      {label}
                     </SelectItem>
                   ))}
                 </SelectContent>

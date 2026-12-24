@@ -249,7 +249,7 @@ function EditUserDialog({
     onUpdated({
       ...user,
       ...payload,
-      ...(result.user ?? {}),
+      ...result.data,
     });
     toast.success("User updated");
     setSaving(false);
