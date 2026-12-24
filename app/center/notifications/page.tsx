@@ -1,17 +1,6 @@
-import { api } from "@/lib/api";
 import { CenterNotifications } from "@/components/center/center-notifications";
-import type { Notification } from "@/lib/types";
 
-export default async function CenterNotificationsPage() {
-  let notifications: Notification[] = [];
-
-  try {
-    const data = await api.get<Notification[]>("/notifications");
-    notifications = Array.isArray(data) ? data : [];
-  } catch {
-    // render empty
-  }
-
+export default function CenterNotificationsPage() {
   return (
     <div className="space-y-6">
       <div>
@@ -19,11 +8,11 @@ export default async function CenterNotificationsPage() {
           Notifications
         </h1>
         <p className="text-muted-foreground">
-          Incoming emergency alerts and updates
+          The latest emergency alerts and updates
         </p>
       </div>
 
-      <CenterNotifications initialNotifications={notifications} />
+      <CenterNotifications />
     </div>
   );
 }

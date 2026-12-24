@@ -1,97 +1,22 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
-import { markNotificationRead } from "@/app/actions/center";
-import { useAuth } from "@/lib/auth-context";
-import type { Notification } from "@/lib/types";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import {
-  Bell,
-  Flame,
-  Ambulance,
-  ShieldAlert,
-  Car,
-  LifeBuoy,
-  HelpCircle,
-  AlertTriangle,
-} from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
 import Link from "next/link";
+import { Bell } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { LocalTime } from "@/components/local-time";
+import { useLive } from "@/components/live/live-provider";
+import { typeIcon } from "@/lib/report-utils";
 
-const typeIcons: Record<string, React.ElementType> = {
-  fire: Flame,
-  police: ShieldAlert,
-  medical: Ambulance,
-  ambulance: Ambulance,
-  "car crash": Car,
-  rescue: LifeBuoy,
-  other: HelpCircle,
-};
-
-interface CenterNotificationsProps {
-  initialNotifications: Notification[];
-}
-
-export function CenterNotifications({
-  initialNotifications,
-}: CenterNotificationsProps) {
-  const [notifications, setNotifications] =
-    useState<Notification[]>(initialNotifications);
-  const supabase = createClient();
-  const router = useRouter();
-  const { user } = useAuth();
-
-  useEffect(() => {
-    const channel = supabase
-      .channel("center-notifications-page")
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "notifications",
-          filter: user?.id ? `center_id=eq.${user.id}` : undefined,
-        },
-        (payload) => {
-          const notification = payload.new as Notification;
-          setNotifications((prev) => [notification, ...prev]);
-          router.refresh();
-        },
-      )
-      .subscribe();
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [router, supabase, user?.id]);
-
-  const handleMarkRead = async (id: string) => {
-    await markNotificationRead(id);
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, is_read: true, isRead: true } : n)),
-    );
-  };
-
-  const handleMarkAllRead = async () => {
-    const unread = notifications.filter((n) => !(n.is_read || n.isRead));
-    await Promise.all(unread.map((n) => markNotificationRead(n.id)));
-    setNotifications((prev) =>
-      prev.map((n) => ({ ...n, is_read: true, isRead: true })),
-    );
-  };
-
-  const unreadCount = notifications.filter(
-    (n) => !(n.is_read || n.isRead),
-  ).length;
+export function CenterNotifications() {
+  const { notifications, unread, markRead, markAllRead } = useLive();
 
   if (notifications.length === 0) {
     return (
       <Card className="border-border">
         <CardContent className="flex flex-col items-center justify-center py-20 text-muted-foreground">
-          <Bell className="w-10 h-10 mb-3 opacity-40" />
+          <Bell className="mb-3 h-10 w-10 opacity-40" />
           <p className="text-sm">No notifications yet</p>
         </CardContent>
       </Card>
@@ -100,10 +25,10 @@ export function CenterNotifications({
 
   return (
     <div className="space-y-4">
-      {unreadCount > 0 && (
+      {unread > 0 && (
         <div className="flex items-center justify-between">
-          <Badge variant="secondary">{unreadCount} unread</Badge>
-          <Button variant="outline" size="sm" onClick={handleMarkAllRead}>
+          <Badge variant="secondary">{unread} unread</Badge>
+          <Button variant="outline" size="sm" onClick={markAllRead}>
             Mark all as read
           </Button>
         </div>
@@ -111,60 +36,46 @@ export function CenterNotifications({
 
       <div className="space-y-2">
         {notifications.map((n) => {
-          const isRead = n.is_read || n.isRead;
-          const reportType = n.report?.emergencyType?.toLowerCase();
-          const Icon = reportType
-            ? typeIcons[reportType] ?? AlertTriangle
-            : AlertTriangle;
-
+          const Icon = typeIcon(n.report?.emergencyType);
           return (
             <Card
               key={n.id}
-              className={`border-border transition-colors ${!isRead ? "bg-primary/5 border-primary/20" : ""}`}
+              className={
+                n.is_read
+                  ? "border-border"
+                  : "border-primary/20 bg-primary/5"
+              }
             >
-              <CardContent className="p-4">
-                <div className="flex items-start gap-4">
-                  <div className="shrink-0 w-10 h-10 rounded-lg bg-muted flex items-center justify-center">
-                    <Icon className="w-5 h-5 text-muted-foreground" />
-                  </div>
-
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <p className="text-sm font-medium">{n.title}</p>
-                      {!isRead && (
-                        <span className="w-2 h-2 rounded-full bg-primary shrink-0" />
-                      )}
-                    </div>
-                    <p className="text-sm text-muted-foreground mt-0.5">
-                      {n.message}
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      {formatDistanceToNow(new Date(n.createdAt), {
-                        addSuffix: true,
-                      })}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    {(n.report_id || n.reportId) && (
-                      <Button variant="outline" size="sm" asChild>
-                        <Link
-                          href={`/center/reports?id=${n.report_id ?? n.reportId}`}
-                        >
-                          View
-                        </Link>
-                      </Button>
-                    )}
-                    {!isRead && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleMarkRead(n.id)}
-                      >
-                        Mark read
-                      </Button>
-                    )}
-                  </div>
+              <CardContent className="flex items-start gap-4 p-4">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted">
+                  <Icon className="h-5 w-5 text-muted-foreground" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium">{n.title}</p>
+                  <p className="mt-0.5 text-sm text-muted-foreground">
+                    {n.message}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    <LocalTime value={n.createdAt} pattern="relative" />
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  {n.report_id && (
+                    <Button variant="outline" size="sm" asChild>
+                      <Link href={`/center/reports?id=${n.report_id}`}>
+                        View
+                      </Link>
+                    </Button>
+                  )}
+                  {!n.is_read && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => markRead(n.id)}
+                    >
+                      Mark read
+                    </Button>
+                  )}
                 </div>
               </CardContent>
             </Card>
