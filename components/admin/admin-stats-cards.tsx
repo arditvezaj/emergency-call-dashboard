@@ -1,5 +1,5 @@
 import { Card, CardContent } from "@/components/ui/card";
-import { Users, Building2, FileText, Activity } from "lucide-react";
+import { Users, Building2, FileText } from "lucide-react";
 import type { AdminStats } from "@/lib/types";
 
 export function AdminStatsCards({ stats }: { stats: AdminStats }) {
@@ -25,17 +25,10 @@ export function AdminStatsCards({ stats }: { stats: AdminStats }) {
       color: "text-warning",
       bg: "bg-warning/10",
     },
-    {
-      title: "Active Reports",
-      value: stats.reportsByStatus?.Active ?? 0,
-      icon: Activity,
-      color: "text-destructive",
-      bg: "bg-destructive/10",
-    },
   ];
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid gap-4 sm:grid-cols-3">
       {cards.map((card) => (
         <Card key={card.title} className="border-border">
           <CardContent className="p-5">

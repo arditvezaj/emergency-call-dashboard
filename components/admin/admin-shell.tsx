@@ -23,6 +23,7 @@ import {
   Building2,
   FileText,
   LogOut,
+  Map as MapIcon,
   Menu,
   User as UserIcon,
   X,
@@ -30,6 +31,8 @@ import {
   UserCircle,
 } from "lucide-react";
 import Image from "next/image";
+import { ConnectionBanner, SoundButton } from "@/components/live/live-status";
+import { NotificationBell } from "@/components/live/notification-bell";
 
 interface AdminShellProps {
   children: React.ReactNode;
@@ -41,6 +44,7 @@ const navigation = [
   { name: "Users", href: "/admin/users", icon: Users },
   { name: "Centers", href: "/admin/centers", icon: Building2 },
   { name: "Reports", href: "/admin/reports", icon: FileText },
+  { name: "Map", href: "/admin/map", icon: MapIcon },
   { name: "Profile", href: "/admin/profile", icon: UserIcon },
 ];
 
@@ -163,6 +167,9 @@ export function AdminShell({ children, user }: AdminShellProps) {
 
           <div className="flex-1" />
 
+          <SoundButton />
+          <NotificationBell reportsPath="/admin/reports" />
+
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="relative h-9 w-9 rounded-full">
@@ -193,6 +200,7 @@ export function AdminShell({ children, user }: AdminShellProps) {
             </DropdownMenuContent>
           </DropdownMenu>
         </header>
+        <ConnectionBanner />
 
         <main className="p-4 lg:p-6">{children}</main>
       </div>

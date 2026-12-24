@@ -1,43 +1,26 @@
+import Link from "next/link";
+import { TriangleAlert } from "lucide-react";
 import { api } from "@/lib/api";
 import { AdminStatsCards } from "@/components/admin/admin-stats-cards";
-import { ReportsByStatusChart } from "@/components/dashboard/reports-by-status-chart";
-import { ReportsChart } from "@/components/dashboard/reports-chart";
-import type { AdminStats, Report, PaginatedResponse } from "@/lib/types";
+import { RecentReports } from "@/components/dashboard/recent-reports";
+import { ReportCharts } from "@/components/dashboard/report-charts";
+import { StatsCards } from "@/components/dashboard/stats-cards";
+import { LocalTime } from "@/components/local-time";
+import { SeverityBadge } from "@/components/reports/badges";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import type { AdminStats, Paginated, Report, ReportStats } from "@/lib/types";
 
 export default async function AdminPage() {
-  let stats: AdminStats = {
-    totalUsers: 0,
-    totalCenters: 0,
-    totalReports: 0,
-    reportsByStatus: { Active: 0, "In Progress": 0, Resolved: 0 },
-  };
-  let reportsOverTime: { date: string; count: number }[] = [];
-
-  try {
-    const [statsRes, reportsRes] = await Promise.all([
+  const [platform, { data: stats }, { data: recent }, unassigned] =
+    await Promise.all([
       api.get<AdminStats>("/admin/stats"),
-      api.get<PaginatedResponse<Report>>("/admin/reports?limit=100"),
+      api.get<{ data: ReportStats }>("/reports/stats?days=7"),
+      api.get<Paginated<Report>>("/reports?limit=5"),
+      api.get<Paginated<Report>>(
+        "/reports?unassigned=true&status=Active&limit=5",
+      ),
     ]);
-
-    stats = statsRes;
-
-    const reports = reportsRes.data;
-    const last7Days = Array.from({ length: 7 }, (_, i) => {
-      const d = new Date();
-      d.setDate(d.getDate() - (6 - i));
-      return d.toISOString().split("T")[0];
-    });
-    reportsOverTime = last7Days.map((date) => ({
-      date,
-      count: reports.filter((r) => r.createdAt?.startsWith(date)).length,
-    }));
-  } catch {
-    // render with empty data
-  }
-
-  const statusData = Object.entries(stats.reportsByStatus).map(
-    ([status, count]) => ({ status, count }),
-  );
 
   return (
     <div className="space-y-6">
@@ -50,47 +33,46 @@ export default async function AdminPage() {
         </p>
       </div>
 
-      <AdminStatsCards stats={stats} />
+      {unassigned.total > 0 && (
+        <Card className="border-destructive/50 bg-destructive/5">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle className="flex items-center gap-2 text-lg text-destructive">
+              <TriangleAlert className="h-5 w-5" />
+              Unassigned reports ({unassigned.total})
+            </CardTitle>
+            <Button size="sm" variant="destructive" asChild>
+              <Link href="/admin/reports?unassigned=true&status=Active">
+                View all
+              </Link>
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-1">
+            <p className="pb-2 text-sm">
+              No center is handling these. Open one to assign it.
+            </p>
+            {unassigned.data.map((report) => (
+              <Link
+                key={report.id}
+                href={`/admin/reports?id=${report.id}`}
+                className="flex items-center gap-3 rounded-lg p-2 text-sm hover:bg-background"
+              >
+                <span className="font-medium">{report.emergencyType}</span>
+                <SeverityBadge severity={report.severity} />
+                <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                  {report.locationAddress}
+                </span>
+                <LocalTime value={report.createdAt} pattern="relative" />
+              </Link>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <ReportsChart data={reportsOverTime} />
-        <ReportsByStatusChart data={statusData} />
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-3">
-        {[
-          {
-            label: "Active",
-            value: stats.reportsByStatus.Active,
-            color: "text-warning",
-            bg: "bg-warning/10",
-          },
-          {
-            label: "In Progress",
-            value: stats.reportsByStatus["In Progress"],
-            color: "text-chart-3",
-            bg: "bg-chart-3/10",
-          },
-          {
-            label: "Resolved",
-            value: stats.reportsByStatus.Resolved,
-            color: "text-success",
-            bg: "bg-success/10",
-          },
-        ].map((item) => (
-          <div
-            key={item.label}
-            className={`rounded-xl ${item.bg} px-5 py-4 flex items-center gap-3`}
-          >
-            <div>
-              <p className={`text-2xl font-bold ${item.color}`}>
-                {item.value}
-              </p>
-              <p className="text-sm text-muted-foreground">{item.label}</p>
-            </div>
-          </div>
-        ))}
-      </div>
+      <StatsCards stats={stats} />
+      <AdminStatsCards stats={platform} />
+      <ReportCharts stats={stats}>
+        <RecentReports reports={recent} reportsPath="/admin/reports" />
+      </ReportCharts>
     </div>
   );
 }

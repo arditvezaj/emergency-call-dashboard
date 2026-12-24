@@ -10,37 +10,17 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import type { Report } from "@/lib/types";
-import { formatDistanceToNow } from "date-fns";
-import {
-  ArrowRight,
-  Flame,
-  Car,
-  HelpCircle,
-  Ambulance,
-  ShieldAlert,
-  LifeBuoy,
-} from "lucide-react";
+import { LocalTime } from "@/components/local-time";
+import { SeverityBadge, StatusBadge } from "@/components/reports/badges";
+import { typeIcon } from "@/lib/report-utils";
+import { ArrowRight } from "lucide-react";
 
 interface RecentReportsProps {
   reports: Report[];
+  reportsPath: string;
 }
 
-const typeIcons: Record<string, React.ElementType> = {
-  fire: Flame,
-  medical: Ambulance,
-  violence: ShieldAlert,
-  "car crash": Car,
-  rescue: LifeBuoy,
-  other: HelpCircle,
-};
-
-const statusColors: Record<string, string> = {
-  Active: "bg-warning/10 text-warning-foreground border-warning/20",
-  "In Progress": "bg-chart-3/10 text-chart-3 border-chart-3/20",
-  Resolved: "bg-success/10 text-success border-success/20",
-};
-
-export function RecentReports({ reports }: RecentReportsProps) {
+export function RecentReports({ reports, reportsPath }: RecentReportsProps) {
   if (reports.length === 0) {
     return (
       <Card className="border-border">
@@ -65,7 +45,7 @@ export function RecentReports({ reports }: RecentReportsProps) {
           <CardDescription>Latest emergency reports received</CardDescription>
         </div>
         <Button variant="ghost" size="sm" asChild>
-          <Link href="/dashboard/reports">
+          <Link href={reportsPath}>
             View all
             <ArrowRight className="ml-1 h-4 w-4" />
           </Link>
@@ -74,12 +54,11 @@ export function RecentReports({ reports }: RecentReportsProps) {
       <CardContent>
         <div className="space-y-4">
           {reports.map((report) => {
-            const Icon =
-              typeIcons[report.emergencyType?.toLowerCase()] || HelpCircle;
+            const Icon = typeIcon(report.emergencyType);
             return (
               <Link
                 key={report.id}
-                href={`/dashboard/reports?id=${report.id}`}
+                href={`${reportsPath}?id=${report.id}`}
                 className="flex items-start gap-4 p-3 rounded-lg hover:bg-muted/50 transition-colors"
               >
                 <div className="shrink-0 w-10 h-10 rounded-lg bg-muted flex items-center justify-center">
@@ -95,15 +74,10 @@ export function RecentReports({ reports }: RecentReportsProps) {
                     {report.details}
                   </p>
                   <div className="flex items-center gap-2 mt-2">
-                    <span
-                      className={`text-xs px-2 py-0.5 rounded-full border ${statusColors[report.status] || "bg-muted text-muted-foreground border-muted"}`}
-                    >
-                      {report.status}
-                    </span>
+                    <StatusBadge status={report.status} />
+                    <SeverityBadge severity={report.severity} />
                     <span className="text-xs text-muted-foreground">
-                      {formatDistanceToNow(new Date(report.createdAt), {
-                        addSuffix: true,
-                      })}
+                      <LocalTime value={report.createdAt} pattern="relative" />
                     </span>
                   </div>
                 </div>

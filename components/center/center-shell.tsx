@@ -1,14 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
-import { getCenterReport } from "@/app/actions/center";
-import type { AuthUser, Notification, Report } from "@/lib/types";
+import { usePathname } from "next/navigation";
+import type { AuthUser } from "@/lib/types";
 import { useAuth } from "@/lib/auth-context";
-import { EmergencyAlert } from "@/components/dashboard/emergency-alert";
-import { NotificationBell } from "@/components/dashboard/notification-bell";
+import { ConnectionBanner, SoundButton } from "@/components/live/live-status";
+import { NotificationBell } from "@/components/live/notification-bell";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -21,10 +19,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  Shield,
   LayoutDashboard,
   FileText,
   Bell,
+  Map as MapIcon,
   User as UserIcon,
   LogOut,
   Menu,
@@ -41,51 +39,19 @@ interface CenterShellProps {
 const navigation = [
   { name: "Dashboard", href: "/center", icon: LayoutDashboard },
   { name: "Reports", href: "/center/reports", icon: FileText },
+  { name: "Map", href: "/center/map", icon: MapIcon },
   { name: "Notifications", href: "/center/notifications", icon: Bell },
   { name: "Profile", href: "/center/profile", icon: UserIcon },
 ];
 
-export function CenterShell({ children, user }: CenterShellProps) {
+export function CenterShell({
+  children,
+  user: initialUser,
+}: CenterShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [incomingReport, setIncomingReport] = useState<Report | null>(null);
   const pathname = usePathname();
-  const router = useRouter();
-  const { signOut } = useAuth();
-  const supabase = createClient();
-
-  useEffect(() => {
-    const channel = supabase
-      .channel("center-shell-alerts")
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "notifications",
-          filter: `center_id=eq.${user.id}`,
-        },
-        async (payload) => {
-          const notification = payload.new as Notification;
-          const reportId = notification.report_id ?? notification.reportId;
-
-          router.refresh();
-
-          if (!reportId) {
-            return;
-          }
-
-          const report = await getCenterReport(reportId);
-          if (report) {
-            setIncomingReport(report);
-          }
-        },
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [router, supabase, user.id]);
+  const { user: authUser, signOut } = useAuth();
+  const user = authUser ?? initialUser;
 
   const initials = user.centerName
     ? user.centerName
@@ -197,10 +163,8 @@ export function CenterShell({ children, user }: CenterShellProps) {
           <div className="flex-1" />
 
           <div className="flex items-center gap-2">
-            <NotificationBell
-              centerId={user.id}
-              reportBasePath="/center/reports"
-            />
+            <SoundButton />
+            <NotificationBell reportsPath="/center/reports" />
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -239,16 +203,11 @@ export function CenterShell({ children, user }: CenterShellProps) {
             </DropdownMenu>
           </div>
         </header>
+        <ConnectionBanner />
 
         <main className="p-4 lg:p-6">{children}</main>
       </div>
 
-      <EmergencyAlert
-        report={incomingReport}
-        users={[]}
-        onDismiss={() => setIncomingReport(null)}
-        reportBasePath="/center/reports"
-      />
     </div>
   );
 }

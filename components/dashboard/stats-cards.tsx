@@ -1,80 +1,72 @@
-"use client";
-
-import { Card, CardContent } from "@/components/ui/card";
 import {
-  FileText,
-  Clock,
-  CheckCircle,
-  AlertTriangle,
   Activity,
+  CheckCircle,
+  Clock,
+  Siren,
+  Timer,
+  type LucideIcon,
 } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import type { ReportStats } from "@/lib/types";
 
-interface StatsCardsProps {
-  stats: {
-    totalReports: number;
-    pendingReports: number;
-    inProgressReports: number;
-    resolvedReports: number;
-    criticalReports: number;
-  };
-}
-
-export function StatsCards({ stats }: StatsCardsProps) {
-  const cards = [
+export function StatsCards({ stats }: { stats: ReportStats }) {
+  const { byStatus, openCritical, avgResponseMinutes, days } = stats;
+  const cards: {
+    title: string;
+    value: string | number;
+    icon: LucideIcon;
+    style: string;
+  }[] = [
     {
-      title: "Pending",
-      value: stats.pendingReports,
+      title: "Critical, open",
+      value: openCritical,
+      icon: Siren,
+      style: "bg-destructive/10 text-destructive",
+    },
+    {
+      title: "Active",
+      value: byStatus.Active,
       icon: Clock,
-      color: "text-warning",
-      bgColor: "bg-warning/10",
+      style: "bg-warning/10 text-warning",
     },
     {
       title: "In Progress",
-      value: stats.inProgressReports,
+      value: byStatus["In Progress"],
       icon: Activity,
-      color: "text-chart-3",
-      bgColor: "bg-chart-3/10",
+      style: "bg-chart-3/10 text-chart-3",
     },
     {
       title: "Resolved",
-      value: stats.resolvedReports,
+      value: byStatus.Resolved,
       icon: CheckCircle,
-      color: "text-success",
-      bgColor: "bg-success/10",
+      style: "bg-success/10 text-success",
     },
     {
-      title: "Total Reports",
-      value: stats.totalReports,
-      icon: FileText,
-      color: "text-primary",
-      bgColor: "bg-primary/10",
+      title: `Avg. response, ${days} days`,
+      value:
+        avgResponseMinutes === null ? "No data yet" : `${avgResponseMinutes} min`,
+      icon: Timer,
+      style: "bg-primary/10 text-primary",
     },
-    // {
-    //   title: "Critical",
-    //   value: stats.criticalReports,
-    //   icon: AlertTriangle,
-    //   color: "text-destructive",
-    //   bgColor: "bg-destructive/10",
-    // },
   ];
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {cards.map((card) => (
-        <Card key={card.title} className="border-border">
-          <CardContent className="p-5">
-            <div className="flex items-center gap-4">
-              <div
-                className={`shrink-0 w-12 h-12 rounded-xl ${card.bgColor} flex items-center justify-center`}
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      {cards.map(({ title, value, icon: Icon, style }) => (
+        <Card key={title} className="border-border">
+          <CardContent className="flex items-center gap-4 p-5">
+            <div
+              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${style}`}
+            >
+              <Icon className="h-6 w-6" />
+            </div>
+            <div>
+              <p
+                className={`font-bold ${typeof value === "string" && value.length > 8 ? "text-base" : "text-2xl"}`}
               >
-                <card.icon className={`w-6 h-6 ${card.color}`} />
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-foreground">
-                  {card.value}
-                </p>
-                <p className="text-sm text-muted-foreground">{card.title}</p>
-              </div>
+                {value}
+              </p>
+              <p className="text-sm text-muted-foreground">{title}</p>
             </div>
           </CardContent>
         </Card>
