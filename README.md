@@ -1,93 +1,51 @@
-# Emergency Call Dashboard
+# EmergencyHub dashboard
 
-A web dashboard for emergency centers, built with Next.js 16, React 19, TypeScript and Supabase. Reports sent from the [Emergency Call mobile app](https://github.com/arditvezaj/emergency-call-app) show up here in real time with a sound alarm. Staff can then review each report, follow its status and see trends.
+Web dashboard for emergency centers and administrators. It talks only to the
+EmergencyCall API (NestJS); it has no database access of its own.
 
-## Features
+| Area      | For            | What it does                                                             |
+| --------- | -------------- | ------------------------------------------------------------------------ |
+| `/center` | Centers        | Own reports, live alarms, map, notifications, profile                    |
+| `/admin`  | Administrators | All reports, assigning reports, centers, users, platform-wide statistics |
 
-- **Live emergency alerts:** new reports arrive through Supabase Realtime and open an "Incoming Emergency" pop-up with a repeating alarm (made with the Web Audio API, so no sound files are needed). It shows the type, location and reporter, with buttons to dismiss or open the report
-- **Overview:** stat cards for total, active, in-progress and resolved reports. Charts show reports over the last 7 days, by type and by status, next to a list of the 5 latest reports
-- **Reports table:** every report with pagination, plus a detail modal for reading a report and changing its status (Active → In Progress → Resolved)
-- **Notifications:** a bell icon with in-app notifications for new reports
-- **Authentication:** Supabase Auth with email login. Dashboard routes are protected by `proxy.ts`, the Next.js 16 replacement for middleware
-- **Profile and settings:** emergency center profile with an edit modal, plus settings, help and privacy policy pages
-- **Theming:** light and dark mode with `next-themes`
+## Run it
 
-## Tech stack
+You need Node.js 20.9 or newer, pnpm and a running API.
 
-| Area | Choice |
-| --- | --- |
-| Framework | Next.js 16 (App Router, server components, server actions) |
-| UI library | React 19 |
-| Language | TypeScript |
-| Backend | Supabase: Postgres, Auth, Realtime, row-level security |
-| UI components | shadcn/ui (Radix UI), Tailwind CSS 4, Lucide icons |
-| Charts | Recharts |
-| Forms | React Hook Form, Zod |
-| Toasts | Sonner |
-| Analytics | Vercel Analytics |
-
-## Project structure
-
-```
-app/
-  (dashboard)/dashboard/   # Overview, reports, profile, settings, help
-  actions/reports.ts       # Server actions for updating reports
-  auth/, login/            # Supabase auth flow and login page
-  privacy-policy/
-components/
-  dashboard/               # Shell, emergency alert, charts, stats, reports table, report modal, notification bell
-  ui/                      # shadcn/ui primitives
-lib/
-  supabase/                # Server and browser Supabase clients
-  types.ts                 # Report and user types
-hooks/                     # Shared React hooks
-scripts/
-  001_create_schema.sql    # Tables, RLS policies, triggers, realtime
-  002_seed_demo_data.sql   # Demo data
-proxy.ts                   # Protects dashboard routes and refreshes the session
+```bash
+pnpm install
+cp .env.example .env   # set NESTJS_API_URL
+pnpm dev
 ```
 
-## Getting started
+| Variable                   | Required | Meaning                                                                          |
+| -------------------------- | -------- | -------------------------------------------------------------------------------- |
+| `NESTJS_API_URL`           | yes      | Address of the API, for example `http://localhost:4321`. Only the server uses it |
+| `NEXT_PUBLIC_MAP_TILE_URL` | no       | Map tile address. The default is OpenStreetMap's public server                   |
 
-Requirements: Node.js 20 or newer, pnpm (or npm), and a Supabase project.
+OpenStreetMap's public tiles are meant for light use. Use a tile provider with
+a service agreement in production. `NEXT_PUBLIC_` values are read when you run
+`pnpm build`, so rebuild after changing them.
 
-1. **Set up the database.** In the Supabase SQL editor, run `scripts/001_create_schema.sql`. To load demo data, also run `scripts/002_seed_demo_data.sql`.
+```bash
+pnpm build && pnpm start   # production
+npx tsc --noEmit           # type check
+```
 
-2. **Add environment variables.** Create `.env.local` in the project root:
+## How it works
 
-   ```env
-   NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
-   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable-key>
-   NESTJS_API_URL=http://localhost:4321
-   ```
-
-3. **Install and run:**
-
-   ```bash
-   pnpm install
-   pnpm dev        # http://localhost:3000
-   ```
-
-| Script | What it does |
-| --- | --- |
-| `pnpm dev` | Starts the dev server |
-| `pnpm build` | Builds for production |
-| `pnpm start` | Serves the production build |
-| `pnpm lint` | Runs ESLint |
-
-## Roadmap
-
-- [ ] Map view of report locations
-- [ ] Assign reports to a specific emergency center by type and area
-- [ ] Severity levels and a count of critical reports
-- [ ] Audit trail of status changes
-- [ ] Tests and a CI workflow
-
-## Related repositories
-
-- `emergency-call-app`: Expo mobile app for reporting emergencies
-- `emergency-call-backend`: NestJS API
-
-## License
-
-MIT
+- **Session** (`lib/session.ts`, `proxy.ts`): tokens are kept in `httpOnly`
+  cookies, so scripts in the browser cannot read them. `proxy.ts` refreshes the
+  session before it expires and keeps each role in its own area. The API makes
+  the real access decisions. Refresh tokens work once, so simultaneous requests
+  share one refresh in memory. Across several server instances one of them can
+  still lose that race; refreshing a day early means its token keeps working.
+- **API client** (`lib/api.ts`): server-only. Pages and the server actions in
+  `app/actions` use it.
+- **Live updates** (`components/live`): each tab keeps one connection to
+  `/api/live`, which passes on the event stream of the API. A new emergency
+  rings until somebody acknowledges it. When the connection drops, a banner
+  shows, the dashboard reconnects and then rings for what it missed. A proxy or
+  host in front of the dashboard must allow long, unbuffered responses.
+- **Sound**: browsers block sound until the first click. "Enable sound" shows
+  until the alarm can play.
