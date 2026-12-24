@@ -6,6 +6,9 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { toast } from "sonner";
+
+const MAX_BYTES = 5 * 1024 * 1024;
 
 interface ImageUploadFieldProps {
   id: string;
@@ -31,6 +34,10 @@ export function ImageUploadField({
 
   const handleFileChange = (file: File | undefined) => {
     if (!file) return;
+    if (file.size > MAX_BYTES) {
+      toast.error("Choose an image smaller than 5 MB");
+      return;
+    }
 
     setLoading(true);
     const reader = new FileReader();

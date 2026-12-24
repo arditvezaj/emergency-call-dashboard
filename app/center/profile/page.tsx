@@ -1,15 +1,8 @@
-import { api } from "@/lib/api";
+import { getCurrentUser } from "@/lib/api";
 import { CenterProfileForm } from "@/components/center/center-profile-form";
-import type { AuthUser } from "@/lib/types";
 
 export default async function CenterProfilePage() {
-  let profile: AuthUser | null = null;
-
-  try {
-    profile = await api.get<AuthUser>("/profile");
-  } catch {
-    // fall back to cookie data via client component
-  }
+  const profile = await getCurrentUser();
 
   return (
     <div className="space-y-6">

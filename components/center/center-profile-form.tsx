@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { useAuth } from "@/lib/auth-context";
-import { deleteOwnAccountAction } from "@/app/actions/auth";
-import { updateCenterProfile } from "@/app/actions/center";
+import {
+  deleteOwnAccountAction,
+  updateCenterProfileAction,
+} from "@/app/actions/auth";
 import type { AuthUser } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -22,74 +24,59 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Switch } from "@/components/ui/switch";
+import { ChangePasswordForm } from "@/components/change-password-form";
 import { toast } from "sonner";
 import { Loader2, Trash2 } from "lucide-react";
 
 interface CenterProfileFormProps {
-  initialProfile: AuthUser | null;
+  initialProfile: AuthUser;
 }
 
-const CENTER_TYPES = [
-  "police",
-  "fire",
-  "medical",
-  "ambulance",
-  "rescue",
-  "other",
-] as const;
-
 export function CenterProfileForm({ initialProfile }: CenterProfileFormProps) {
-  const { user, updateUser } = useAuth();
-  const source = initialProfile ?? user;
+  const { updateUser } = useAuth();
+  const source = initialProfile;
 
   const [form, setForm] = useState({
-    centerName: source?.centerName ?? "",
-    centerType: source?.centerType ?? "other",
-    locationAddress: source?.locationAddress ?? "",
-    latitude: source?.latitude?.toString() ?? "",
-    longitude: source?.longitude?.toString() ?? "",
-    phoneNumber: source?.phoneNumber ?? "",
-    emergencyPhoneNumber: source?.emergencyPhoneNumber ?? "",
-    operatingHours: source?.operatingHours ?? "",
-    coverageArea: source?.coverageArea ?? "",
-    description: source?.description ?? "",
-    logoUri: source?.logoUri ?? "",
-    isActive: source?.isActive ?? true,
+    centerName: source.centerName ?? "",
+    locationAddress: source.locationAddress ?? "",
+    latitude: source.latitude?.toString() ?? "",
+    longitude: source.longitude?.toString() ?? "",
+    phoneNumber: source.phoneNumber ?? "",
+    emergencyPhoneNumber: source.emergencyPhoneNumber ?? "",
+    operatingHours: source.operatingHours ?? "",
+    coverageArea: source.coverageArea ?? "",
+    description: source.description ?? "",
+    logoUri: source.logoUri ?? "",
   });
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  const set = (key: keyof typeof form) => (value: string | boolean) =>
+  const set = (key: keyof typeof form) => (value: string) =>
     setForm((prev) => ({ ...prev, [key]: value }));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
 
-    const payload: Record<string, unknown> = {
-      ...form,
-      latitude: form.latitude ? parseFloat(form.latitude) : undefined,
-      longitude: form.longitude ? parseFloat(form.longitude) : undefined,
-    };
-    // Remove empty strings
-    Object.keys(payload).forEach((k) => {
-      if (payload[k] === "") delete payload[k];
+    const text = (value: string) => value.trim() || null;
+    const result = await updateCenterProfileAction({
+      centerName: form.centerName.trim(),
+      locationAddress: form.locationAddress.trim(),
+      latitude: Number(form.latitude),
+      longitude: Number(form.longitude),
+      phoneNumber: text(form.phoneNumber),
+      emergencyPhoneNumber: text(form.emergencyPhoneNumber),
+      operatingHours: text(form.operatingHours),
+      coverageArea: text(form.coverageArea),
+      description: text(form.description),
+      logoUri: text(form.logoUri),
     });
 
-    const result = await updateCenterProfile(payload);
-
-    if (!result.success) {
-      toast.error(result.error ?? "Failed to update profile");
-    } else {
+    if (result.success) {
+      updateUser(result.data);
       toast.success("Profile updated");
-      updateUser({
-        centerName: form.centerName || undefined,
-        centerType: form.centerType || undefined,
-        locationAddress: form.locationAddress || undefined,
-        logoUri: form.logoUri || undefined,
-        isActive: form.isActive,
-      });
+    } else {
+      toast.error(result.error);
     }
 
     setSaving(false);
@@ -124,35 +111,18 @@ export function CenterProfileForm({ initialProfile }: CenterProfileFormProps) {
             <Label htmlFor="centerName">Center Name</Label>
             <Input
               id="centerName"
+              required
               value={form.centerName}
               onChange={(e) => set("centerName")(e.target.value)}
               placeholder="City Fire Station"
             />
           </div>
 
-          {/* <div className="space-y-2">
-            <Label htmlFor="centerType">Center Type</Label>
-            <Select
-              value={form.centerType}
-              onValueChange={set("centerType")}
-            >
-              <SelectTrigger id="centerType">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {CENTER_TYPES.map((t) => (
-                  <SelectItem key={t} value={t} className="capitalize">
-                    {t.charAt(0).toUpperCase() + t.slice(1)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div> */}
-
           <div className="space-y-2 sm:col-span-2">
             <Label htmlFor="locationAddress">Address</Label>
             <Input
               id="locationAddress"
+              required
               value={form.locationAddress}
               onChange={(e) => set("locationAddress")(e.target.value)}
               placeholder="123 Main St, City, State"
@@ -163,6 +133,7 @@ export function CenterProfileForm({ initialProfile }: CenterProfileFormProps) {
             <Label htmlFor="latitude">Latitude</Label>
             <Input
               id="latitude"
+              required
               type="number"
               step="any"
               value={form.latitude}
@@ -175,6 +146,7 @@ export function CenterProfileForm({ initialProfile }: CenterProfileFormProps) {
             <Label htmlFor="longitude">Longitude</Label>
             <Input
               id="longitude"
+              required
               type="number"
               step="any"
               value={form.longitude}
@@ -254,14 +226,11 @@ export function CenterProfileForm({ initialProfile }: CenterProfileFormProps) {
             />
           </div>
 
-          <div className="flex items-center gap-3">
-            <Switch
-              id="isActive"
-              checked={form.isActive}
-              onCheckedChange={(v) => set("isActive")(v)}
-            />
-            <Label htmlFor="isActive">Center is active</Label>
-          </div>
+          <p className="text-sm text-muted-foreground sm:col-span-2">
+            {source.isActive
+              ? "Your center is active and receives reports."
+              : "Your center is inactive and receives no new reports. An administrator can activate it."}
+          </p>
         </CardContent>
       </Card>
 
@@ -272,6 +241,8 @@ export function CenterProfileForm({ initialProfile }: CenterProfileFormProps) {
         </Button>
       </div>
       </form>
+
+      <ChangePasswordForm />
 
       <Card className="border-destructive/30">
         <CardHeader>
