@@ -7,6 +7,7 @@ import type { AuthUser } from "@/lib/types";
 import { useAuth } from "@/lib/auth-context";
 import { ConnectionBanner, SoundButton } from "@/components/live/live-status";
 import { NotificationBell } from "@/components/live/notification-bell";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -164,6 +165,7 @@ export function CenterShell({
 
           <div className="flex items-center gap-2">
             <SoundButton />
+            <ThemeToggle />
             <NotificationBell reportsPath="/center/reports" />
 
             <DropdownMenu>

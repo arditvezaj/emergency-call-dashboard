@@ -41,7 +41,7 @@ export const STATUSES: ReportStatus[] = [
 ];
 
 export const STATUS_STYLES: Record<ReportStatus, string> = {
-  Active: "bg-warning/10 text-warning-foreground",
+  Active: "bg-warning/10 text-warning-foreground dark:text-warning",
   "In Progress": "bg-chart-3/10 text-chart-3",
   Resolved: "bg-success/10 text-success",
   Cancelled: "bg-muted text-muted-foreground",

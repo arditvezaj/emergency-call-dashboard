@@ -17,7 +17,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  Shield,
   LayoutDashboard,
   Users,
   Building2,
@@ -28,11 +27,11 @@ import {
   User as UserIcon,
   X,
   ChevronRight,
-  UserCircle,
 } from "lucide-react";
 import Image from "next/image";
 import { ConnectionBanner, SoundButton } from "@/components/live/live-status";
 import { NotificationBell } from "@/components/live/notification-bell";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 interface AdminShellProps {
   children: React.ReactNode;
@@ -168,6 +167,7 @@ export function AdminShell({ children, user }: AdminShellProps) {
           <div className="flex-1" />
 
           <SoundButton />
+          <ThemeToggle />
           <NotificationBell reportsPath="/admin/reports" />
 
           <DropdownMenu>
