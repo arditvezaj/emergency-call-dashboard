@@ -31,6 +31,7 @@ export function CreateCenterForm() {
     latitude: "",
     longitude: "",
     phoneNumber: "",
+    emergencyPhoneNumber: "",
     logoUri: "",
   });
 
@@ -49,6 +50,7 @@ export function CreateCenterForm() {
     if (!form.latitude) delete payload.latitude;
     if (!form.longitude) delete payload.longitude;
     if (!form.logoUri) delete payload.logoUri;
+    if (!form.emergencyPhoneNumber) delete payload.emergencyPhoneNumber;
 
     const result = await createCenter(payload);
 
@@ -86,6 +88,7 @@ export function CreateCenterForm() {
               id="password"
               type="password"
               required
+              minLength={8}
               value={form.password}
               onChange={(e) => set("password")(e.target.value)}
               placeholder="Minimum 8 characters"
@@ -172,6 +175,16 @@ export function CreateCenterForm() {
               value={form.phoneNumber}
               onChange={(e) => set("phoneNumber")(e.target.value)}
               placeholder="+1 (555) 000-0000"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="emergencyPhoneNumber">Emergency Phone</Label>
+            <Input
+              id="emergencyPhoneNumber"
+              type="tel"
+              value={form.emergencyPhoneNumber}
+              onChange={(e) => set("emergencyPhoneNumber")(e.target.value)}
+              placeholder="The app calls this number first"
             />
           </div>
           <div className="sm:col-span-2">

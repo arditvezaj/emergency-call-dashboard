@@ -280,6 +280,7 @@ function EditCenterDialog({
     latitude: center.latitude?.toString() ?? "",
     longitude: center.longitude?.toString() ?? "",
     phoneNumber: center.phoneNumber ?? "",
+    emergencyPhoneNumber: center.emergencyPhoneNumber ?? "",
     logoUri: center.logoUri ?? "",
   });
 
@@ -298,6 +299,7 @@ function EditCenterDialog({
       latitude: form.latitude ? parseFloat(form.latitude) : null,
       longitude: form.longitude ? parseFloat(form.longitude) : null,
       phoneNumber: form.phoneNumber.trim() || null,
+      emergencyPhoneNumber: form.emergencyPhoneNumber.trim() || null,
       logoUri: form.logoUri.trim() || null,
     };
 
@@ -372,6 +374,18 @@ function EditCenterDialog({
                 id={`centerPhone-${center.id}`}
                 value={form.phoneNumber}
                 onChange={(e) => set("phoneNumber")(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor={`centerEmergencyPhone-${center.id}`}>
+                Emergency Phone
+              </Label>
+              <Input
+                id={`centerEmergencyPhone-${center.id}`}
+                type="tel"
+                value={form.emergencyPhoneNumber}
+                onChange={(e) => set("emergencyPhoneNumber")(e.target.value)}
+                placeholder="The app calls this number first"
               />
             </div>
             <div className="sm:col-span-2">

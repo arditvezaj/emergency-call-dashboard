@@ -132,6 +132,7 @@ export interface AdminCenter {
   latitude: number | null;
   longitude: number | null;
   phoneNumber: string | null;
+  emergencyPhoneNumber: string | null;
   logoUri: string | null;
   isActive: boolean;
   createdAt: string;
