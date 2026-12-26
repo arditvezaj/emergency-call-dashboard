@@ -10,7 +10,7 @@ EmergencyCall API (NestJS); it has no database access of its own.
 
 ## Run it
 
-You need Node.js 20.9 or newer, pnpm and a running API.
+You need Node.js 22 or newer, pnpm and a running API.
 
 ```bash
 pnpm install
@@ -29,8 +29,13 @@ a service agreement in production. `NEXT_PUBLIC_` values are read when you run
 
 ```bash
 pnpm build && pnpm start   # production
-npx tsc --noEmit           # type check
+pnpm typecheck
+pnpm lint
+pnpm test
 ```
+
+GitHub Actions runs these checks and a build for every pull request
+(`.github/workflows/ci.yml`).
 
 ## How it works
 
@@ -47,5 +52,7 @@ npx tsc --noEmit           # type check
   rings until somebody acknowledges it. When the connection drops, a banner
   shows, the dashboard reconnects and then rings for what it missed. A proxy or
   host in front of the dashboard must allow long, unbuffered responses.
+- **Theme**: light or dark follows the computer until somebody picks one with
+  the button in the header.
 - **Sound**: browsers block sound until the first click. "Enable sound" shows
   until the alarm can play.
