@@ -8,10 +8,10 @@ interface ReportsByStatusChartProps {
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  Pending: "var(--color-warning)",
+  Active: "var(--color-warning)",
   "In Progress": "var(--color-chart-3)",
   Resolved: "var(--color-success)",
-  Dismissed: "var(--color-muted-foreground)",
+  Cancelled: "var(--color-muted-foreground)",
 }
 
 export function ReportsByStatusChart({ data }: ReportsByStatusChartProps) {

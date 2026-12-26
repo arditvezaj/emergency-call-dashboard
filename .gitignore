@@ -10,8 +10,12 @@ next.user-config.*
 # Environment variables
 .env*
 .env*.local
+!.env.example
 
 # Common ignores
 node_modules
 .next/
 .DS_Store
+
+# TypeScript build cache
+*.tsbuildinfo
