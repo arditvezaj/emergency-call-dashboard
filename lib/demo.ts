@@ -19,8 +19,7 @@ import type {
  */
 export const isDemo = process.env.DEMO_MODE === "1";
 
-/** Id of the emergency that comes in while somebody is watching. */
-const LIVE_REPORT = "report-live";
+/** When the emergency comes in that rings while somebody is watching. */
 const LIVE_AFTER_MS = 20_000;
 const MAX_VISITORS = 60;
 const MAX_IMAGE = 300_000;
@@ -47,11 +46,14 @@ interface Visitor {
   centers: Center[];
   users: AdminUser[];
   reports: StoredReport[];
+  /** True once the new emergency came in. */
+  rang: boolean;
   notifications: (Omit<Notification, "report"> & { role: Role })[];
   admin: Pick<AuthUser, "fullName" | "email" | "phoneNumber" | "photoUri">;
 }
 
-const iso = (ago: number) => new Date(Date.now() - ago).toISOString();
+const iso = (time: number) => new Date(time).toISOString();
+const now = () => iso(Date.now());
 
 // --- invented data
 
@@ -94,14 +96,14 @@ const REPORTS: {
   { type: "Fire", severity: "medium", status: "Resolved", ago: 6.3 * DAY, place: "Fushë Kosovë", at: [42.6359, 21.0936], center: "center-fire", details: "Chimney fire in a family house." },
 ];
 
-function timeline(status: ReportStatus, ago: number, note?: string): ReportEvent[] {
+function timeline(start: number, status: ReportStatus, ago: number, note?: string): ReportEvent[] {
   const event = (
     type: ReportEvent["type"],
     after: number,
     toStatus: ReportStatus,
     fromStatus: ReportStatus | null = null,
     text: string | null = null,
-  ): ReportEvent => ({ type, fromStatus, toStatus, note: text, createdAt: iso(ago - after) });
+  ): ReportEvent => ({ type, fromStatus, toStatus, note: text, createdAt: iso(start - ago + after) });
   const events = [event("created", 0, "Active")];
   if (status === "Cancelled") events.push(event("cancelled", 4 * MINUTE, "Cancelled", "Active"));
   if (status === "In Progress" || status === "Resolved") {
@@ -111,9 +113,11 @@ function timeline(status: ReportStatus, ago: number, note?: string): ReportEvent
   return events;
 }
 
-function newVisitor(): Visitor {
+/** Everything follows from the time the demo was opened, so a restarted server shows the same data. */
+function newVisitor(start: number): Visitor {
+  const before = (ago: number) => iso(start - ago);
   const reports = REPORTS.map((item, index): StoredReport => {
-    const events = timeline(item.status, item.ago, item.note);
+    const events = timeline(start, item.status, item.ago, item.note);
     return {
       id: `report-${index + 1}`,
       emergencyType: item.type,
@@ -127,7 +131,7 @@ function newVisitor(): Visitor {
       userId: `user-${(index % PEOPLE.length) + 1}`,
       centerId: item.center,
       note: item.note ?? null,
-      createdAt: iso(item.ago),
+      createdAt: before(item.ago),
       updatedAt: events.at(-1)!.createdAt,
       events,
     };
@@ -143,6 +147,7 @@ function newVisitor(): Visitor {
   });
   return {
     reports,
+    rang: false,
     centers: CENTERS.map(([id, centerName, centerType, locationAddress, latitude, longitude, emergencyPhoneNumber], index) => ({
       id,
       email: `${id}@example.com`,
@@ -155,7 +160,7 @@ function newVisitor(): Visitor {
       emergencyPhoneNumber,
       logoUri: null,
       isActive: true,
-      createdAt: iso((120 - index * 9) * DAY),
+      createdAt: before((120 - index * 9) * DAY),
       operatingHours: "Day and night",
       coverageArea: locationAddress,
       description: "Invented center for this demo.",
@@ -166,7 +171,7 @@ function newVisitor(): Visitor {
       fullName,
       phoneNumber: `+383 44 000 00${index + 1}`,
       photoUri: null,
-      createdAt: iso((90 - index * 11) * DAY),
+      createdAt: before((90 - index * 11) * DAY),
     })),
     notifications: [
       ...reports.filter((item) => item.centerId === "center-fire").slice(0, 6).map((item) => note(item, "center", true)),
@@ -182,28 +187,33 @@ const visitors = new Map<string, Visitor>();
 
 /** An unsigned token: it only says which sample role and which copy of the data. */
 export function demoTokens(role: Role) {
-  const payload = { sub: crypto.randomUUID(), role, exp: Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60 };
+  const start = Math.floor(Date.now() / 1000);
+  const payload = { sub: crypto.randomUUID(), role, iat: start, exp: start + 7 * 24 * 60 * 60 };
   const token = `demo.${Buffer.from(JSON.stringify(payload)).toString("base64url")}.demo`;
   return { access_token: token, refresh_token: "" };
 }
 
 function open(token: string | undefined) {
-  let claims: { sub?: unknown; role?: unknown } = {};
+  let claims: { sub?: unknown; role?: unknown; iat?: unknown } = {};
   try {
     claims = JSON.parse(Buffer.from(token?.split(".")[1] ?? "", "base64url").toString("utf8"));
   } catch {
     // Handled below: no role means no session.
   }
-  if (typeof claims.sub !== "string" || claims.sub.length > 40 || (claims.role !== "admin" && claims.role !== "center")) {
+  if (typeof claims.sub !== "string" || claims.sub.length > 40 || typeof claims.iat !== "number" || claims.iat * 1000 > Date.now() || (claims.role !== "admin" && claims.role !== "center")) {
     throw new DemoError(401, "Not signed in");
   }
+  const role: Role = claims.role;
+  const start = claims.iat * 1000;
   let visitor = visitors.get(claims.sub);
   if (!visitor) {
-    visitor = newVisitor();
+    visitor = newVisitor(start);
     if (visitors.size >= MAX_VISITORS) visitors.delete(visitors.keys().next().value!);
     visitors.set(claims.sub, visitor);
   }
-  return { visitor, role: claims.role as Role };
+  const liveAt = start + LIVE_AFTER_MS;
+  if (!visitor.rang && Date.now() >= liveAt) bringInReport(visitor, role, liveAt);
+  return { visitor, role, liveAt };
 }
 
 // --- answers
@@ -273,7 +283,7 @@ function statistics(reports: StoredReport[], days: number): ReportStats {
     days,
     byType,
     byDay: Array.from({ length: days }, (_, index) => {
-      const date = iso((days - 1 - index) * DAY).slice(0, 10);
+      const date = iso(Date.now() - (days - 1 - index) * DAY).slice(0, 10);
       return { date, count: reports.filter((item) => item.createdAt.startsWith(date)).length };
     }),
     avgResponseMinutes: waits.length ? Math.round((waits.reduce((a, b) => a + b, 0) / waits.length) * 10) / 10 : null,
@@ -337,7 +347,7 @@ function answer(method: string, url: string, body: unknown, token?: string): unk
       return {};
     }
     const change = (type: ReportEvent["type"], from: ReportStatus, note: string | null) => {
-      report.events.push({ type, fromStatus: from, toStatus: report.status, note, createdAt: iso(0) });
+      report.events.push({ type, fromStatus: from, toStatus: report.status, note, createdAt: now() });
     };
     if (action === "assign") {
       const center = visitor.centers.find((item) => item.id === (body as { centerId?: string }).centerId);
@@ -383,7 +393,7 @@ function answer(method: string, url: string, body: unknown, token?: string): unk
   }
   if (path === "/users/center") {
     const center = { logoUri: null, locationAddress: null, latitude: null, longitude: null, phoneNumber: null, emergencyPhoneNumber: null, ...clean(body, CENTER_KEYS) };
-    visitor.centers.unshift({ ...center, id: crypto.randomUUID(), isActive: true, createdAt: iso(0) } as unknown as Center);
+    visitor.centers.unshift({ ...center, id: crypto.randomUUID(), isActive: true, createdAt: now() } as unknown as Center);
     return {};
   }
   if (area === "admin" && (id === "users" || id === "centers")) {
@@ -405,12 +415,11 @@ function answer(method: string, url: string, body: unknown, token?: string): unk
 
 // --- live updates
 
-/** Adds one new emergency to this visitor's data, the first time only. */
-function bringInReport({ visitor, role }: ReturnType<typeof open>): Notification | null {
-  if (visitor.reports.some((item) => item.id === LIVE_REPORT)) return null;
-  const now = iso(0);
-  const report: StoredReport = {
-    id: LIVE_REPORT,
+function bringInReport(visitor: Visitor, role: Role, time: number) {
+  const createdAt = iso(time);
+  visitor.rang = true;
+  visitor.reports.unshift({
+    id: "report-live",
     emergencyType: "Fire",
     latitude: 42.6586,
     longitude: 21.1609,
@@ -422,26 +431,23 @@ function bringInReport({ visitor, role }: ReturnType<typeof open>): Notification
     userId: "user-2",
     centerId: role === "admin" ? null : OWN_CENTER,
     note: null,
-    createdAt: now,
-    updatedAt: now,
-    events: [{ type: "created", fromStatus: null, toStatus: "Active", note: null, createdAt: now }],
-  };
-  visitor.reports.unshift(report);
-  const notification = {
-    id: `live-${role}`,
-    report_id: report.id,
+    createdAt,
+    updatedAt: createdAt,
+    events: [{ type: "created", fromStatus: null, toStatus: "Active", note: null, createdAt }],
+  });
+  visitor.notifications.unshift({
+    id: "notification-live",
+    report_id: "report-live",
     title: "New report: Fire",
-    message: `${report.locationAddress}: ${report.details}`,
+    message: "Qendra, Prishtina: Smoke is coming out of a window on the third floor.",
     is_read: false,
-    createdAt: now,
+    createdAt,
     role,
-  };
-  visitor.notifications.unshift(notification);
-  return { ...notification, report: present(visitor, report) };
+  });
 }
 
 export function demoStream(token: string | undefined, signal: AbortSignal) {
-  const session = open(token);
+  const { liveAt } = open(token);
   const encoder = new TextEncoder();
   let timers: NodeJS.Timeout[] = [];
   const stop = () => {
@@ -452,15 +458,18 @@ export function demoStream(token: string | undefined, signal: AbortSignal) {
     start(controller) {
       const ping = () => controller.enqueue(encoder.encode(": ping\n\n"));
       ping();
-      timers.push(
-        setInterval(ping, 25_000),
-        setTimeout(() => {
-          const notification = bringInReport(session);
-          if (notification) {
-            controller.enqueue(encoder.encode(`event: notification\ndata: ${JSON.stringify(notification)}\n\n`));
-          }
-        }, LIVE_AFTER_MS),
-      );
+      timers.push(setInterval(ping, 25_000));
+      // After this moment the list already has it, so a later connection doesn't ring again.
+      const wait = liveAt - Date.now();
+      if (wait > 0) {
+        timers.push(
+          setTimeout(() => {
+            const { data } = demoRequest<{ data: Notification[] }>("GET", "/notifications", { token });
+            const event = data.find((item) => item.id === "notification-live");
+            if (event) controller.enqueue(encoder.encode(`event: notification\ndata: ${JSON.stringify(event)}\n\n`));
+          }, wait + 50),
+        );
+      }
       signal.addEventListener("abort", stop);
     },
     cancel: stop,

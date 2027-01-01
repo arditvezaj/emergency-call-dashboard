@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DemoError, demoRequest, demoTokens } from "@/lib/demo";
 import type { Paginated, Report, ReportDetails } from "@/lib/types";
 
@@ -6,6 +6,20 @@ const list = (token: string, query = "") =>
   demoRequest<Paginated<Report>>("GET", `/reports?limit=100${query}`, { token });
 
 describe("demo data", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("brings in one emergency after 20 seconds, on any server", () => {
+    vi.useFakeTimers();
+    const { access_token: token } = demoTokens("center");
+    const before = list(token).total;
+    vi.advanceTimersByTime(21_000);
+    expect(list(token).total).toBe(before + 1);
+    expect(demoRequest("GET", "/reports/report-live", { token })).toMatchObject({
+      data: { status: "Active", centerId: "center-fire" },
+    });
+    expect(list(token).total).toBe(before + 1);
+  });
+
   it("needs a session", () => {
     expect(() => demoRequest("GET", "/reports")).toThrow(DemoError);
   });
