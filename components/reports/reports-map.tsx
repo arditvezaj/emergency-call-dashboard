@@ -3,8 +3,9 @@
 import { useEffect, useRef } from "react";
 import type { LayerGroup, Map as LeafletMap } from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { SEVERITY_COLORS } from "@/lib/report-utils";
+import { SEVERITY_COLORS, byUrgency } from "@/lib/report-utils";
 import type { Report } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 const TILES =
   process.env.NEXT_PUBLIC_MAP_TILE_URL ??
@@ -13,9 +14,14 @@ const TILES =
 export default function ReportsMap({
   reports,
   onOpen,
+  className,
+  embedded = false,
 }: {
   reports: Report[];
   onOpen: (id: string) => void;
+  className?: string;
+  /** Beside other content: scrolling past the map must not move it. */
+  embedded?: boolean;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const latest = useRef({ reports, onOpen });
@@ -24,11 +30,17 @@ export default function ReportsMap({
   useEffect(() => {
     let cancelled = false;
     let instance: LeafletMap | undefined;
+    let resize: ResizeObserver | undefined;
 
     // Leaflet needs `window`, so it cannot be imported on the server
     void import("leaflet").then(({ default: L }) => {
       if (cancelled || !container.current) return;
-      instance = L.map(container.current).setView([42.6, 20.9], 8);
+      instance = L.map(container.current, {
+        scrollWheelZoom: !embedded,
+        dragging: !(embedded && L.Browser.mobile),
+      }).setView([42.6, 20.9], 8);
+      resize = new ResizeObserver(() => instance?.invalidateSize());
+      resize.observe(container.current);
       L.tileLayer(TILES, {
         maxZoom: 19,
         attribution:
@@ -38,7 +50,8 @@ export default function ReportsMap({
       let fitted = false;
 
       const draw = () => {
-        const { reports } = latest.current;
+        // Later ones are drawn on top: the most urgent must not be covered
+        const reports = [...latest.current.reports].sort(byUrgency).reverse();
         layer.clearLayers();
         for (const report of reports) {
           const color = SEVERITY_COLORS[report.severity ?? "medium"];
@@ -84,9 +97,10 @@ export default function ReportsMap({
     return () => {
       cancelled = true;
       map.current = null;
+      resize?.disconnect();
       instance?.remove();
     };
-  }, []);
+  }, [embedded]);
 
   useEffect(() => {
     latest.current = { reports, onOpen };
@@ -98,7 +112,10 @@ export default function ReportsMap({
       ref={container}
       role="region"
       aria-label="Map of open reports"
-      className="isolate h-[65vh] w-full rounded-xl border border-border"
+      className={cn(
+        "isolate h-[65vh] w-full rounded-xl border border-border",
+        className,
+      )}
     />
   );
 }

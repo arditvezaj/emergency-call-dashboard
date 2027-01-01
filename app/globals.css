@@ -135,3 +135,15 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Quiet map tiles, so that the reports stand out. They exist only in light
+   colours: turned around at night, a white square is hard on the eyes. */
+.leaflet-tile-pane {
+  filter: saturate(0.45);
+}
+.dark .leaflet-container {
+  background: var(--muted);
+}
+.dark .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) saturate(0.35) brightness(0.95) contrast(0.85);
+}
