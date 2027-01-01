@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { DemoError, demoRequest, isDemo } from "@/lib/demo";
 import { ACCESS_COOKIE, API_BASE } from "@/lib/session";
 import type { ActionResult, AuthUser } from "@/lib/types";
 
@@ -29,6 +30,16 @@ export async function request<T>(
   path: string,
   { body, token }: { body?: unknown; token?: string } = {},
 ): Promise<T> {
+  if (isDemo) {
+    try {
+      return demoRequest<T>(method, path, { body, token });
+    } catch (error) {
+      if (error instanceof DemoError) {
+        throw new ApiError(error.status, error.message);
+      }
+      throw error;
+    }
+  }
   let res: Response;
   try {
     res = await fetch(`${API_BASE}${path}`, {

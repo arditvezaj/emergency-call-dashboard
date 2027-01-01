@@ -3,6 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { demoTokens, isDemo } from "@/lib/demo";
 import { ApiError, api, getCurrentUser, request, toResult } from "@/lib/api";
 import {
   ACCESS_COOKIE,
@@ -12,7 +13,7 @@ import {
   type Tokens,
 } from "@/lib/session";
 import { homeFor } from "@/lib/session-client";
-import type { AuthUser } from "@/lib/types";
+import type { AuthUser, Role } from "@/lib/types";
 
 const signIn = (email: string, password: string) =>
   request<Tokens & { user: AuthUser }>("POST", "/auth/login", {
@@ -40,6 +41,16 @@ export async function loginAction(email: string, password: string) {
 
   await saveSession(result.data);
   redirect(homeFor(result.data.user.role));
+}
+
+/** Sample-data mode only: opens the dashboard without an account. */
+export async function openDemoAction(role: Role) {
+  if (!isDemo || (role !== "admin" && role !== "center")) return;
+  const store = await cookies();
+  store.delete(REFRESH_COOKIE);
+  const [[name, value, options]] = sessionCookies(demoTokens(role));
+  store.set(name, value, options);
+  redirect(homeFor(role));
 }
 
 export async function logoutAction() {
