@@ -21,7 +21,12 @@ pnpm dev
 | Variable                   | Required | Meaning                                                                          |
 | -------------------------- | -------- | -------------------------------------------------------------------------------- |
 | `NESTJS_API_URL`           | yes      | Address of the API, for example `http://localhost:4321`. Only the server uses it |
+| `DEMO_MODE`                | no       | `1` runs the dashboard on invented data, without an API (see below)              |
 | `NEXT_PUBLIC_MAP_TILE_URL` | no       | Map tile address. The default is OpenStreetMap's public server                   |
+
+With `DEMO_MODE=1` no API is needed. The login page offers the two roles, every
+visitor gets a private copy of the sample data in memory (`lib/demo.ts`), and a
+banner says that it is a demo. Set it when you build and when you run.
 
 OpenStreetMap's public tiles are meant for light use. Use a tile provider with
 a service agreement in production. `NEXT_PUBLIC_` values are read when you run

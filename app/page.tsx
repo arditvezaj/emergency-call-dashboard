@@ -11,6 +11,8 @@ import {
   CheckCircle,
 } from "lucide-react";
 import Image from "next/image";
+import { redirect } from "next/navigation";
+import { isDemo } from "@/lib/demo";
 
 const features = [
   {
@@ -52,6 +54,8 @@ const features = [
 ];
 
 export default function HomePage() {
+  // The landing page describes a product, so the demo skips it
+  if (isDemo) redirect("/login");
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
